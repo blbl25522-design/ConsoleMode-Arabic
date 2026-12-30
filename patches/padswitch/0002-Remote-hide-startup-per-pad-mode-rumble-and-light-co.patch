@@ -1,0 +1,164 @@
+From 7bfedc8a4d0dc9a31c8bb4839ab7673b92d65b18 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Wed, 30 Dec 2026 08:01:00 +0300
+Subject: [PATCH 2/2] Remote: hide, startup, per-pad mode, rumble and light;
+ controllers in status.txt; queued commands
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/App.cs | 89 +++++++++++++++++++++++++++++++++++++++++++++---------
+ 1 file changed, 75 insertions(+), 14 deletions(-)
+
+diff --git a/src/App.cs b/src/App.cs
+index e02dd90..51dece5 100644
+--- a/src/App.cs
++++ b/src/App.cs
+@@ -442,6 +442,7 @@ namespace PadSwitch
+         private readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+         private bool hideOn;
+         private CheckBox hideBox;
++        private CheckBox autostart;
+         private Button profileButton;
+         private List<PadProfile> profiles = ProfileStore.Load();
+         private string shownProfile;
+@@ -619,7 +620,7 @@ namespace PadSwitch
+             Segment(top, "EN", L.English, 0, delegate { SetLanguage(true); });
+             Segment(top, "☀", !Theme.Dark, 16, delegate { SetTheme(false); });
+             Segment(top, "☾", Theme.Dark, 0, delegate { SetTheme(true); });
+-            CheckBox autostart = new CheckBox();
++            autostart = new CheckBox();
+             autostart.Text = L.T("التشغيل مع ويندوز", "Start with Windows");
+             autostart.AutoSize = true;
+             autostart.Margin = new Padding(16, 14, 4, 4);
+@@ -819,20 +820,62 @@ namespace PadSwitch
+                 if (engine.Paused) { engine.SetPaused(false); ShowPaused(false, true); }
+                 UseProfile(pr);
+                 WriteRemoteStatus();
++                return;
++            }
++            if (command == "hide on" || command == "hide off")
++            {
++                if (hideBox != null) hideBox.Checked = command == "hide on"; // the box's own handler checks HidHide
++                return;
++            }
++            if (command == "startup on" || command == "startup off")
++            {
++                bool on = command == "startup on";
++                try { Startup.Set(on, Application.ExecutablePath); if (autostart != null) autostart.Checked = on; } catch (Exception) { }
++                lastRemoteStatus = null;
++                WriteRemoteStatus();
++                return;
++            }
++            // "mode Xbox <pad>", "rumble 50 <pad>", "light 25 <pad>": the pad is its key from the status file
++            string[] parts = command.Split(new[] { ' ' }, 3);
++            if (parts.Length < 3) return;
++            PadInfo pad = engine.Snapshot.FirstOrDefault(x => RemoteKey(x) == parts[2]);
++            if (pad == null) return;
++            PadMode mode;
++            int percent;
++            if (parts[0] == "mode" && Enum.TryParse(parts[1], out mode) && Enum.IsDefined(typeof(PadMode), mode))
++            {
++                if (engine.Paused) { engine.SetPaused(false); ShowPaused(false, true); }
++                engine.SetMode(pad.Id, mode);
++            }
++            else if ((parts[0] == "rumble" || parts[0] == "light") && int.TryParse(parts[1], out percent))
++            {
++                PadOptions o = pad.Options.Copy();
++                if (parts[0] == "rumble") o.Rumble = Math.Max(0, Math.Min(100, percent));
++                else o.Light = Math.Max(-1, Math.Min(100, percent));
++                engine.SetOptions(pad.Id, o);
+             }
+         }
+ 
++        private static string RemoteKey(PadInfo p) { return string.IsNullOrEmpty(p.Key) ? "#" + p.Id : p.Key; }
++
+         private string lastRemoteStatus;
+         private void WriteRemoteStatus()
+         {
+             if (sample != null) return;
+-            string text = "exe=" + Application.ExecutablePath + "\nprofile=" + (engine.Profile ?? "") + "\npaused=" + (engine.Paused ? "1" : "0") + "\n";
+-            if (text == lastRemoteStatus) return;
+-            lastRemoteStatus = text;
++            StringBuilder text = new StringBuilder();
++            text.Append("exe=" + Application.ExecutablePath + "\nprofile=" + (engine.Profile ?? "") + "\npaused=" + (engine.Paused ? "1" : "0") + "\n");
++            text.Append("hide=" + (hideOn && HidHide.Installed ? "1" : "0") + "\nhidhide=" + (HidHide.Installed ? "1" : "0") + "\nstartup=" + (Startup.IsEnabled() ? "1" : "0") + "\n");
++            // pad=key, type, can convert, rumble, light, has light, battery, name (tabs between)
++            foreach (PadInfo p in engine.Snapshot)
++                text.Append("pad=" + string.Join("\t", new[] { RemoteKey(p), p.Mode.ToString(), p.CanConvert ? "1" : "0", p.Options.Rumble.ToString(), p.Options.Light.ToString(),
++                    p.HasLight ? "1" : "0", PadCard.BatteryText(p), (KnownPads.NameOf(p.Vendor, p.Product) ?? p.Name ?? "").Replace("\t", " ").Replace("\n", " ") }) + "\n");
++            string textNow = text.ToString();
++            if (textNow == lastRemoteStatus) return;
++            lastRemoteStatus = textNow;
+             try
+             {
+                 Directory.CreateDirectory(Remote.Dir);
+-                File.WriteAllText(Remote.StatusFile, text, new UTF8Encoding(false));
++                File.WriteAllText(Remote.StatusFile, textNow, new UTF8Encoding(false));
+             }
+             catch (Exception) { }
+         }
+@@ -2006,8 +2049,8 @@ namespace PadSwitch
+                             while (command.WaitOne())
+                             {
+                                 for (int i = 0; i < 200 && !main.IsHandleCreated; i++) Thread.Sleep(50);
+-                                string c = Remote.Take();
+-                                try { if (c != null && main.IsHandleCreated) main.BeginInvoke((Action)(() => main.RunRemote(c))); } catch (Exception) { }
++                                foreach (string c in Remote.Take())
++                                    try { if (main.IsHandleCreated) main.BeginInvoke((Action)(() => main.RunRemote(c))); } catch (Exception) { }
+                             }
+                         });
+                         remoteWaiter.IsBackground = true;
+@@ -2033,25 +2076,43 @@ namespace PadSwitch
+         {
+             if (args.Length == 1 && (args[0] == "--pause" || args[0] == "--resume" || args[0] == "--show")) return args[0].Substring(2);
+             if (args.Length == 2 && args[0] == "--profile" && args[1].Trim().Length > 0) return "profile " + args[1].Trim();
++            if (args.Length == 2 && (args[0] == "--hide" || args[0] == "--startup") && (args[1] == "on" || args[1] == "off")) return args[0].Substring(2) + " " + args[1];
++            int n;
++            if (args.Length == 3 && args[0] == "--mode" && (args[1] == "Original" || args[1] == "Xbox" || args[1] == "Ps4") && args[2].Length > 0) return "mode " + args[1] + " " + args[2];
++            if (args.Length == 3 && (args[0] == "--rumble" || args[0] == "--light") && int.TryParse(args[1], out n) && args[2].Length > 0) return args[0].Substring(2) + " " + n + " " + args[2];
+             return null;
+         }
+ 
++        // commands queue up one per line: two sent in a row both arrive
++        private static readonly Mutex FileLock = new Mutex(false, "PadSwitch.CommandFile");
++
++        private static void Locked(Action a)
++        {
++            bool held = false;
++            try { held = FileLock.WaitOne(2000); } catch (AbandonedMutexException) { held = true; }
++            try { a(); } finally { if (held) FileLock.ReleaseMutex(); }
++        }
++
+         public static void Send(string command)
+         {
+             Directory.CreateDirectory(Dir);
+-            File.WriteAllText(CommandFile, command, new UTF8Encoding(false));
++            Locked(() => File.AppendAllText(CommandFile, command.Replace("\n", " ") + "\n", new UTF8Encoding(false)));
+         }
+ 
+-        public static string Take()
++        public static string[] Take()
+         {
++            string[] lines = new string[0];
+             try
+             {
+-                if (!File.Exists(CommandFile)) return null;
+-                string c = File.ReadAllText(CommandFile, Encoding.UTF8).Trim();
+-                File.Delete(CommandFile);
+-                return c.Length > 0 ? c : null;
++                Locked(() =>
++                {
++                    if (!File.Exists(CommandFile)) return;
++                    lines = File.ReadAllLines(CommandFile, Encoding.UTF8).Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
++                    File.Delete(CommandFile);
++                });
+             }
+-            catch (Exception) { return null; }
++            catch (Exception) { }
++            return lines;
+         }
+     }
+ }
+-- 
+2.56.0.windows.4
+

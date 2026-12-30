@@ -1,0 +1,834 @@
+From 8861096791761645cab03602d6f915e34a3f9413 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Wed, 30 Dec 2026 07:20:59 +0300
+Subject: [PATCH 1/2] Arabic interface, Arabic on-screen keyboard, --lang flag,
+ Home goes to the start page
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ dist/assets/i18n.js         |  48 ++++++-
+ dist/assets/onboarding.html |  58 ++++++++-
+ dist/assets/settings.html   |   2 +-
+ dist/main/main.js           | 253 ++++++++++++++++++++++++++++++++++--
+ dist/renderer/shell.css     |   4 +
+ dist/renderer/shell.js      | 250 +++++++++++++++++++++++++++++++++--
+ 6 files changed, 589 insertions(+), 26 deletions(-)
+
+diff --git a/dist/assets/i18n.js b/dist/assets/i18n.js
+index 0f6434a..a650ebe 100644
+--- a/dist/assets/i18n.js
++++ b/dist/assets/i18n.js
+@@ -20,11 +20,57 @@
+       if (text !== undefined) el.setAttribute("aria-label", text);
+     }
+   };
++
++  // Texts the pages write in Portuguese whatever the language: shown in Arabic when Arabic is picked.
++  const arabic = (() => {
++    const L = {"exact": {"Configurações": "الإعدادات", "Tema personalizado": "سمة مخصصة", "Use %s onde vai a busca": "ضع %s مكان كلمات البحث", "URL de início": "عنوان البداية", "URL da nova aba": "عنوان اللسان الجديد", "Spatial: pula entre elementos · Cursor: ponteiro · Arrows: setas": "Spatial: التنقل بين العناصر · Cursor: مؤشر · Arrows: مفاتيح الأسهم", "Ghostery engine": "محرك Ghostery", "Tenta a versão segura; pergunta antes de cair para http": "يجرب النسخة الآمنة أولا، ويسأل قبل الرجوع إلى http", "Instaladores e scripts do seu sistema são recusados": "ترفض ملفات التثبيت والسكربتات التي تعمل على نظامك", "Aplica ao reiniciar": "يطبق بعد إعادة التشغيل", "Off": "متوقف", "Desligado por padrão. Ajuda a corrigir erros; nenhuma página visitada é enviada.": "متوقف افتراضيا. يساعد على إصلاح الأخطاء، ولا ترسل أي صفحة زرتها.", "Desconecta de todos os sites": "يسجل خروجك من كل المواقع", "Baixar": "تنزيل", "Nome": "الاسم", "https://exemplo.com/busca?q=%s": "https://example.com/search?q=%s", "Verificando…": "جار التحقق…", "Indisponível neste build.": "غير متوفر في هذه النسخة.", "DNS over HTTPS aplica ao reiniciar.": "يطبق DNS عبر HTTPS بعد إعادة التشغيل.", "Pesquisar ou digitar um endereço": "ابحث أو اكتب عنوانا", "Histórico": "السجل", "Páginas visitadas em abas normais. Abas privadas e páginas do próprio JoyChromium nunca são gravadas.": "الصفحات التي زرتها في الألسنة العادية. الألسنة الخاصة وصفحات JoyChromium نفسه لا تحفظ أبدا.", "Limpar tudo": "مسح الكل", "Pesquisar no histórico": "البحث في السجل", "Favoritos": "المفضلة", "Filtrar favoritos": "تصفية المفضلة", "Não foi possível abrir esta página": "تعذر فتح هذه الصفحة", "O JoyChromium tentou primeiro a versão segura (https) e ela não respondeu. Abrir em http não é privado: qualquer pessoa na rede pode ler ou alterar o que você vê.": "جرب JoyChromium النسخة الآمنة (https) أولا ولم تستجب. الفتح عبر http ليس خاصا: يمكن لأي شخص على الشبكة قراءة ما تراه أو تغييره.", "Tentar de novo": "حاول مرة أخرى", "Ir para o início": "اذهب إلى البداية", "Abrir em http mesmo assim": "افتح عبر http على أي حال", "Sem conexão segura": "لا يوجد اتصال آمن", "Página de nova aba": "صفحة اللسان الجديد", "Busca, favoritos e histórico": "البحث والمفضلة والسجل", "Abrir YouTube TV": "افتح YouTube TV", "Start page": "صفحة البداية", "Search, favorites, history": "البحث والمفضلة والسجل", "Open YouTube TV": "افتح YouTube TV", "Generic": "عامة", "Restaurar sessão": "استعادة الجلسة", "Nova aba": "لسان جديد", "Página inicial": "الصفحة الرئيسية", "URL fixa": "عنوان ثابت"}, "prefix": [["Falhou: ", "فشل: "], ["Salvo em ", "حفظ في "], ["Confira: ", "راجع: "]], "replace": [[": ok", ": مسموح"], [": bloqueado", ": محجوب"]]};
++    let observer;
++    const fix = (s) => {
++      if (typeof s !== "string") return s;
++      const key = s.trim();
++      if (L.exact[key] !== undefined) return s.replace(key, L.exact[key]);
++      for (const [from, to] of L.prefix) if (s.startsWith(from)) return to + s.slice(from.length);
++      let out = s;
++      for (const [from, to] of L.replace) out = out.split(from).join(to);
++      return out;
++    };
++    const walk = (node) => {
++      if (node.nodeType === 3) {
++        const next = fix(node.nodeValue);
++        if (next !== node.nodeValue) node.nodeValue = next;
++        return;
++      }
++      if (node.nodeType !== 1) return;
++      for (const attr of ["placeholder", "title", "aria-label"]) {
++        const v = node.getAttribute(attr);
++        if (v) { const next = fix(v); if (next !== v) node.setAttribute(attr, next); }
++      }
++      for (const child of node.childNodes) walk(child);
++    };
++    return {
++      start() {
++        walk(document.documentElement);
++        if (observer) return;
++        observer = new MutationObserver((records) => {
++          for (const r of records) {
++            if (r.type === "characterData") walk(r.target);
++            else if (r.type === "attributes") walk(r.target);
++            else for (const n of r.addedNodes) walk(n);
++          }
++        });
++        observer.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
++      },
++    };
++  })();
+   window.i18n = {
+     set(dict, lang) {
+       table = dict || {};
+-      if (lang) document.documentElement.lang = lang;
++      if (lang) {
++        document.documentElement.lang = lang;
++        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
++      }
+       apply(document);
++      if (lang === "ar") arabic.start();
+     },
+     apply,
+     t(key, fallback) {
+diff --git a/dist/assets/onboarding.html b/dist/assets/onboarding.html
+index b5c9d68..e805afa 100644
+--- a/dist/assets/onboarding.html
++++ b/dist/assets/onboarding.html
+@@ -129,6 +129,56 @@
+       'onboard.favorite': 'A estrela salva o site atual nos Favoritos. Na página inicial, abra Favoritos, Histórico ou Configurações.',
+       'onboard.count': 'Etapa {n} de 9', 'welcome.pad': 'Aperte um botão do controle para identificá-lo (opcional)', 'welcome.padFound': 'Controle detectado'
+     },
++    ar: {
++      "welcome.title": "مرحبا بك في JoyChromium",
++      "welcome.lead": "متصفح مصنوع للتلفاز ويد التحكم.",
++      "welcome.next": "التالي",
++      "welcome.start": "ابدأ",
++      "welcome.back": "رجوع",
++      "settings.theme": "السمة",
++      "welcome.search": "محرك البحث",
++      "settings.newTab": "اللسان الجديد يفتح",
++      "settings.adblock": "حجب الإعلانات وأدوات التتبع",
++      "onboard.language": "اللغة",
++      "onboard.optional": "يمكنك المتابعة بيد التحكم أو لوحة المفاتيح أو الفأرة. توصيل يد التحكم اختياري.",
++      "onboard.searchEngine": "اختر محرك البحث المستخدم عندما تكتب كلمات بدل عنوان موقع. يمكنك تغييره لاحقا من الإعدادات.",
++      "onboard.theme": "اختر ألوان الواجهة. يمكنك تغييرها لاحقا من الإعدادات.",
++      "onboard.controlsTitle": "التنقل في الشاشة",
++      "onboard.controlsLead": "يمكن ليد التحكم تحريك مؤشر أو نقل التركيز بين العناصر. اختر الطريقة الأريح لك.",
++      "onboard.practice": "جرب: استخدم الأسهم للتركيز على بطاقة ثم أكد لتفعيلها. هذا لن يفتح صفحة أخرى.",
++      "onboard.practiceOne": "بطاقة تجريبية أ",
++      "onboard.practiceTwo": "بطاقة تجريبية ب",
++      "onboard.practiceDone": "أحسنت! فعلت البطاقة دون مغادرة الشرح.",
++      "onboard.tabsTitle": "الألسنة والتصفح",
++      "onboard.tabsLead": "افتح الصفحات في ألسنة منفصلة وارجع إليها دون أن تفقد ما فتحته.",
++      "onboard.addressTitle": "عنوان أو بحث",
++      "onboard.addressLead": "في الشريط العلوي، اكتب عنوانا كاملا لفتح موقع، أو اكتب كلمات للبحث بمحرك البحث الذي اخترته.",
++      "onboard.newTab": "اختر ما يظهر عند فتح لسان جديد. صفحة البداية تجمع البحث والمفضلة والسجل، ومنها تصل إلى الإعدادات.",
++      "onboard.privacy": "الدرع في الشريط يفتح مانع الإعلانات. قائمته تعرض حالته وتتيح تشغيل الحماية أو إيقافها للمتصفح.",
++      "onboard.permissions": "طلبات الكاميرا والميكروفون تظهر كسؤال. ارفض أي طلب لا تعرفه. خيارات الخصوصية في الإعدادات.",
++      "onboard.readyTitle": "كل شيء جاهز",
++      "onboard.readyLead": "يمكنك مراجعة هذه الخيارات من الإعدادات في أي وقت. لنبدأ التصفح.",
++      "onboard.dpad": "في عناصر المتصفح، الأسهم تنقل التركيز والمؤشر يتبعه. في صفحات الويب يعتمد ذلك على الوضع المختار.",
++      "onboard.left": "العصا اليسرى: تحرك المؤشر في الصفحة والشريط.",
++      "onboard.right": "العصا اليمنى: تمرر الصفحة. اضغط العصا اليمنى ({r3}) للتبديل بين Spatial و Cursor و Arrows. في Arrows ترسل الأسهم مفاتيح الأسهم إلى الصفحة، وقد تعمل مواقع التلفاز أفضل هكذا.",
++      "onboard.a": "يفعل العنصر المركز عليه أو ينقر مكان المؤشر، حسب الوضع وآخر طريقة تحكم استخدمتها.",
++      "onboard.b": "يغلق القائمة أو لوحة المفاتيح، ويرجع للخلف في الصفحة، ويعيدك من الشريط إلى الصفحة.",
++      "onboard.tabs": "اللسان السابق / التالي.",
++      "onboard.closeTab": "يغلق اللسان الحالي، وإذا كان الأخير يفتح لسانا جديدا مكانه.",
++      "onboard.lb": "رجوع في السجل.",
++      "onboard.rb": "تقدم في السجل.",
++      "onboard.reload": "يعيد تحميل الصفحة.",
++      "onboard.y": "يفتح لوحة المفاتيح في شريط العنوان.",
++      "onboard.menu": "خارج لوحة المفاتيح، يفتح قائمة المتصفح.",
++      "onboard.search": "في لوحة المفاتيح على الشاشة: {start} يؤكد، {x} يحذف، {y} يضيف مسافة، {lt} للأحرف الكبيرة، والضغط على العصا اليسرى ({l3}) يبدل صفحة المفاتيح (عربي، إنجليزي، رموز).",
++      "onboard.ad": "الدرع: يفتح خيارات مانع الإعلانات ويبين هل هو مفعل.",
++      "onboard.mouseKeys": "الفأرة: انقر للتفعيل. لوحة المفاتيح: Tab و Shift+Tab لنقل التركيز و Enter للتفعيل.",
++      "onboard.newTabAction": "الزر + يفتح لسانا جاهزا للبحث أو لكتابة عنوان. علامة × في كل لسان تغلقه.",
++      "onboard.favorite": "النجمة تحفظ الموقع الحالي في المفضلة. في صفحة البداية افتح المفضلة أو السجل أو الإعدادات.",
++      "onboard.count": "الخطوة {n} من 9",
++      "welcome.pad": "اضغط زرا في يد التحكم للتعرف عليها (اختياري)",
++      "welcome.padFound": "تم التعرف على يد التحكم"
++    },
+     en: {
+       'welcome.title': 'Welcome to JoyChromium', 'welcome.lead': 'A browser made for the TV and the controller.',
+       'welcome.next': 'Next', 'welcome.start': 'Start', 'welcome.back': 'Back',
+@@ -198,7 +248,7 @@
+     });
+     stage.style.minHeight = `${maxHeight}px`;
+   }
+-  const messages = () => COPY[language === 'en' ? 'en' : 'pt-BR'];
++  const messages = () => COPY[language === 'en' || language === 'ar' ? language : 'pt-BR'];
+   function tr(key, values = {}) {
+     let value = dictionary[key] || messages()[key] || key;
+     for (const [name, replacement] of Object.entries(values)) value = value.replaceAll(`{${name}}`, replacement);
+@@ -299,7 +349,7 @@
+   }
+   function updateLanguage(nextLanguage) {
+     language = nextLanguage;
+-    Object.assign(dictionary, COPY[language === 'en' ? 'en' : 'pt-BR']);
++    Object.assign(dictionary, COPY[language === 'en' || language === 'ar' ? language : 'pt-BR']);
+     i18n.set(dictionary, language);
+     post('ui-settings', { language });
+     fillHints();
+@@ -332,11 +382,11 @@
+     newTab = msg.newTab || 'NewTabPage';
+     family = msg.controllerFamily || 'generic';
+     language = msg.language || 'pt-BR';
+-    dictionary = { ...msg.dictionary, ...COPY[language === 'en' ? 'en' : 'pt-BR'] };
++    dictionary = { ...msg.dictionary, ...COPY[language === 'en' || language === 'ar' ? language : 'pt-BR'] };
+     i18n.set(dictionary, language);
+     paint(theme);
+     paintPad(msg.controllerConnected, family);
+-    options('languages', [['pt-BR', 'Português (Brasil)'], ['en', 'English']], ([, label]) => `<span>${label}</span>`, ([id]) => id === language, ([id]) => updateLanguage(id));
++    options('languages', [['pt-BR', 'Português (Brasil)'], ['en', 'English'], ['ar', 'العربية']], ([, label]) => `<span>${label}</span>`, ([id]) => id === language, ([id]) => updateLanguage(id));
+     options('themes', Object.entries(presets), ([name, preset]) => `<span class="swatch" style="background:${preset.surface};border-color:${preset.accent}"></span><span>${name}</span>`, ([, preset]) => JSON.stringify(preset) === JSON.stringify(theme), ([, preset]) => {
+       theme = preset;
+       paint(preset);
+diff --git a/dist/assets/settings.html b/dist/assets/settings.html
+index 4b7902e..35486fa 100644
+--- a/dist/assets/settings.html
++++ b/dist/assets/settings.html
+@@ -58,7 +58,7 @@
+     </div>
+     <div class="row">
+       <div><label for="language" data-i18n="settings.language">Idioma</label></div>
+-      <select id="language"><option value="pt-BR">Português (Brasil)</option><option value="en">English</option></select>
++      <select id="language"><option value="pt-BR">Português (Brasil)</option><option value="en">English</option><option value="ar">العربية</option></select>
+     </div>
+     <div class="status" id="uiStatus"></div>
+   </section>
+diff --git a/dist/main/main.js b/dist/main/main.js
+index 58aa1cc..c61bd26 100644
+--- a/dist/main/main.js
++++ b/dist/main/main.js
+@@ -1495,13 +1495,238 @@ var ptBR = {
+   "welcome.next": "Avan\xE7ar",
+   "welcome.skip": "Pular"
+ };
+-var tables = { en, "pt-BR": ptBR };
++Object.assign(en, {"input.arabic": "Arabic"});
++Object.assign(ptBR, {"input.arabic": "Árabe"});
++var ar = {
++  "app.name": "JoyChromium",
++  "nav.back": "رجوع",
++  "nav.forward": "تقدم",
++  "nav.reload": "إعادة تحميل",
++  "nav.home": "الرئيسية",
++  "nav.address": "ابحث أو اكتب عنوان موقع",
++  "nav.favorite": "المفضلة",
++  "nav.adblock.enable": "تشغيل مانع الإعلانات",
++  "nav.adblock.disable": "إيقاف مانع الإعلانات",
++  "nav.adblock.title": "مانع الإعلانات",
++  "nav.tabs": "الألسنة",
++  "nav.menu": "القائمة السريعة",
++  "nav.minimize": "تصغير",
++  "nav.maximize": "تكبير",
++  "nav.restore": "استعادة",
++  "nav.close": "إغلاق",
++  "input.hint": "الأسهم للتنقل · A للكتابة · X للحذف · Y مسافة · LT للأحرف الكبيرة · القائمة للتأكيد · B للإغلاق",
++  "input.symbols": "رموز",
++  "input.accents": "أحرف بعلامات",
++  "input.letters": "أحرف إنجليزية",
++  "input.arabic": "أحرف عربية",
++  "input.space": "مسافة",
++  "input.delete": "حذف",
++  "input.shift": "أحرف كبيرة",
++  "input.ok": "موافق",
++  "input.suggestions": "اقتراحات",
++  "a11y.address": "العنوان",
++  "a11y.keyboard": "لوحة مفاتيح يد التحكم",
++  "a11y.search": "بحث",
++  "a11y.searchHistory": "البحث في السجل",
++  "a11y.searchFavorites": "البحث في المفضلة",
++  "tabs.new": "لسان جديد",
++  "tabs.close": "إغلاق اللسان",
++  "tabs.sleeping": "نائم",
++  "menu.title": "القائمة السريعة",
++  "menu.type": "اكتب عنوانا",
++  "menu.tabs": "الألسنة",
++  "menu.newTab": "لسان جديد",
++  "menu.window": "وضع النافذة",
++  "menu.tv": "وضع التلفاز (ملء الشاشة)",
++  "menu.playPause": "تشغيل / إيقاف مؤقت",
++  "menu.pictureInPicture": "صورة داخل صورة",
++  "menu.previousTrack": "المقطع السابق",
++  "menu.nextTrack": "المقطع التالي",
++  "menu.mute": "كتم صوت اللسان",
++  "menu.zoomIn": "تكبير الصفحة",
++  "menu.zoomOut": "تصغير الصفحة",
++  "menu.settings": "الإعدادات",
++  "menu.quit": "إغلاق JoyChromium",
++  "permission.title": "إذن",
++  "permission.wants": "يريد استخدام",
++  "permission.deny": "رفض",
++  "permission.denyAlways": "الرفض دائما",
++  "permission.allow": "سماح",
++  "permission.allowAlways": "السماح دائما",
++  "status.adsOn": "الإعلانات محجوبة",
++  "status.adsOff": "مانع الإعلانات متوقف",
++  "status.padOn": "يد التحكم متصلة",
++  "status.padOff": "لا توجد يد تحكم",
++  "status.blockedScheme": "محجوب · عنوان غير مدعوم",
++  "status.blockedHost": "محجوب بسياسة الأمان",
++  "status.popupBlocked": "تم حجب نافذة منبثقة",
++  "status.pageCrashed": "تعطلت الصفحة · جار إعادة التحميل",
++  "status.pageUnresponsive": "الصفحة لا تستجيب · B للرجوع، X لإعادة التحميل",
++  "status.pageResponsive": "عادت الصفحة للاستجابة",
++  "status.downloadBlocked": "تم حجب التنزيل",
++  "status.downloading": "جار التنزيل",
++  "status.downloaded": "تم التنزيل",
++  "status.downloadFailed": "فشل التنزيل",
++  "status.tabMuted": "تم كتم صوت اللسان",
++  "status.tabUnmuted": "تم تشغيل صوت اللسان",
++  "status.zoom": "التكبير",
++  "status.favoriteAdded": "أضيف إلى المفضلة",
++  "status.favoriteRemoved": "أزيل من المفضلة",
++  "status.inputMode": "وضع الإدخال",
++  "status.browsingDataCleared": "تم مسح بيانات التصفح",
++  "status.restoredAfterCrash": "تمت الاستعادة بعد إغلاق غير متوقع",
++  "home.search": "ابحث أو اكتب عنوانا",
++  "home.favorites": "المفضلة",
++  "home.sites": "روابط سريعة",
++  "home.history": "السجل",
++  "home.hint": "Y يفتح لوحة المفاتيح · الأسهم للتنقل · A للاختيار",
++  "design.title": "نظام التصميم",
++  "design.lead": "كل عناصر التحكم المخصصة ليد التحكم بألوانها الحقيقية، مع حالة التركيز الحية.",
++  "design.devOnly": "للتطوير فقط",
++  "design.hint": "الأسهم للتنقل · A للضغط · يبقى التركيز داخل الصفحة",
++  "design.name.focusRing": "إطار التركيز",
++  "design.name.button": "زر",
++  "design.name.iconButton": "زر أيقونة",
++  "design.name.card": "بطاقة / مربع",
++  "design.name.list": "قائمة / عنصر قائمة",
++  "design.name.textField": "حقل نص",
++  "design.name.toggle": "مفتاح تبديل",
++  "design.name.select": "قائمة اختيار",
++  "design.name.tabs": "ألسنة",
++  "design.name.keyboard": "لوحة المفاتيح",
++  "design.name.toast": "رسالة قصيرة",
++  "design.name.dialog": "مربع حوار / سؤال",
++  "design.name.hint": "تلميح الأزرار",
++  "design.name.settings": "بطاقة إعدادات",
++  "design.state.idle": "عادي",
++  "design.state.focus": "مركز عليه",
++  "design.state.selected": "محدد",
++  "design.state.disabled": "معطل",
++  "design.state.visible": "ظاهر",
++  "design.state.hidden": "مخفي",
++  "design.state.static": "ثابت",
++  "design.focusRing.text": "ركز علي",
++  "design.focusRing.note": "يأتي الإطار من --focus-ring و --accent",
++  "design.button.note": "أساسي وشفاف ومعطل",
++  "design.button.save": "حفظ",
++  "design.button.cancel": "إلغاء",
++  "design.button.disabled": "معطل",
++  "design.iconButton.note": "أيقونة فقط، مع اسم لقارئ الشاشة",
++  "design.iconButton.label": "إغلاق",
++  "design.card.note": "المربعات في شاشة البداية",
++  "design.card.channel": "أخبار",
++  "design.list.note": "صف من السجل أو المفضلة",
++  "design.list.remove": "إزالة",
++  "design.textField.note": "حقل البحث وزره",
++  "design.textField.placeholder": "ابحث أو اكتب عنوانا",
++  "design.textField.go": "موافق",
++  "design.toggle.note": "مفتاح تبديل مع اسمه",
++  "design.toggle.label": "تباين عال",
++  "design.toggle.hint": "الألوان نفسها بتباين أقوى",
++  "design.select.note": "قائمة اختيار تعمل بالأسهم",
++  "design.select.label": "المظهر",
++  "design.tabs.note": "ألسنة جانبية، واحد محدد",
++  "design.tabs.general": "عام",
++  "design.tabs.appearance": "المظهر",
++  "design.tabs.controller": "يد التحكم",
++  "design.keyboard.note": "الأسهم تتنقل بين المفاتيح، A يكتب",
++  "design.keyboard.label": "العنوان",
++  "design.keyboard.hint": "A يكتب · B يغلق",
++  "design.keyboard.output": "يظهر النص المكتوب هنا",
++  "design.toast.note": "رسالة قصيرة تعلن بهدوء",
++  "design.toast.show": "أظهر الرسالة",
++  "design.toast.message": "أضيف إلى المفضلة",
++  "design.dialog.note": "سؤال في الوسط بأزرار كبيرة",
++  "design.dialog.title": "السماح باستخدام الكاميرا؟",
++  "design.dialog.body": "يريد example.com استخدام الكاميرا.",
++  "design.dialog.deny": "رفض",
++  "design.dialog.allow": "سماح",
++  "design.hint.note": "رمز الزر مع نص",
++  "design.hint.select": "اختيار",
++  "design.hint.back": "رجوع",
++  "design.settings.note": "قرار واحد في كل صف",
++  "design.settings.label": "حجب الإعلانات وأدوات التتبع",
++  "design.settings.hint": "الإعدادات تحافظ على هذا الشكل",
++  "settings.title": "الإعدادات",
++  "settings.appearance": "المظهر",
++  "settings.theme": "السمة",
++  "settings.accent": "لون التمييز",
++  "settings.scale": "حجم الواجهة",
++  "settings.scaleHint": "نص أكبر للجلوس على الأريكة، وأصغر للشاشة القريبة",
++  "settings.overscan": "هامش الشاشة (Overscan)",
++  "settings.overscanHint": "يبعد المحتوى عن حواف أجهزة التلفاز التي تقص الصورة",
++  "settings.contrast": "تباين عال",
++  "settings.ntBackground": "خلفية اللسان الجديد",
++  "settings.ntWallpaper": "صورة خلفية",
++  "settings.ntGradient": "توهج بلون السمة",
++  "settings.ntSolid": "لون واحد",
++  "settings.ntSites": "روابط سريعة في اللسان الجديد",
++  "settings.ntSitesHint": "اختصاراتك ومفضلتك والمواقع الأخيرة",
++  "settings.language": "اللغة",
++  "settings.navigation": "التصفح",
++  "settings.searchEngine": "محرك البحث",
++  "settings.custom": "مخصص",
++  "settings.startup": "عند التشغيل",
++  "settings.newTab": "اللسان الجديد يفتح",
++  "settings.newTabPage": "صفحة اللسان الجديد",
++  "settings.home": "الصفحة الرئيسية",
++  "settings.shortcuts": "اختصارات في اللسان الجديد",
++  "settings.save": "حفظ",
++  "settings.controller": "يد التحكم",
++  "settings.defaultMode": "وضع الإدخال الافتراضي",
++  "settings.siteModes": "أوضاع لكل موقع",
++  "settings.media": "الوسائط وحماية المحتوى (DRM)",
++  "settings.streamingUa": "هوية متصفح الكمبيوتر في خدمات البث",
++  "settings.streamingUaHint": "يستخدم هوية متصفح الكمبيوتر حيث قد تعطي هوية التلفاز دقة أقل. أعد تحميل اللسان للتطبيق.",
++  "settings.vibration": "الاهتزاز",
++  "settings.vibrationHint": "اهتزاز قصير عندما يؤكد A، واهتزازان عند حجب شيء. فقط في أيادي التحكم التي تدعمه. متوقف افتراضيا.",
++  "settings.privacy": "الخصوصية والأمان",
++  "settings.adblock": "حجب الإعلانات وأدوات التتبع",
++  "settings.httpsOnly": "HTTPS فقط",
++  "settings.riskyDownloads": "حجب التنزيلات الخطرة",
++  "settings.tracking": "منع التتبع",
++  "settings.trackingHint": "الأساسي يحجب الإعلانات، والمتوازن يضيف قوائم أدوات التتبع، والصارم يضيف أدوات المواقع الاجتماعية",
++  "settings.trackingBasic": "أساسي",
++  "settings.trackingBalanced": "متوازن",
++  "settings.trackingStrict": "صارم",
++  "settings.doh": "DNS عبر HTTPS",
++  "settings.permissions": "أذونات المواقع",
++  "settings.crashReports": "إرسال تقارير الأعطال",
++  "settings.clearData": "مسح ملفات تعريف الارتباط والذاكرة المؤقتة وبيانات المواقع والسجل",
++  "settings.clear": "امسح الآن",
++  "settings.about": "حول البرنامج والتحديثات",
++  "settings.check": "تحقق الآن",
++  "settings.download": "تنزيل",
++  "settings.install": "أعد التشغيل وثبت",
++  "settings.engine": "محرك المتصفح (Chromium)",
++  "settings.engineNote": "يأتي مع JoyChromium ويتحدث معه",
++  "settings.ads": "محرك حجب الإعلانات",
++  "settings.drm": "Widevine (حماية المحتوى)",
++  "settings.policy": "سياسة الأمان",
++  "settings.diagnostics": "التشخيص",
++  "settings.diagnosticsHint": "يضغط سجلات آخر 7 أيام وإعداداتك في ملف داخل مجلد التنزيلات",
++  "settings.export": "تصدير",
++  "settings.forget": "نسيان",
++  "settings.none": "لا شيء بعد.",
++  "settings.saved": "تم الحفظ.",
++  "welcome.title": "مرحبا بك في JoyChromium",
++  "welcome.lead": "متصفح مصنوع للتلفاز ويد التحكم.",
++  "welcome.language": "اللغة",
++  "welcome.pad": "اضغط أي زر في يد التحكم",
++  "welcome.padFound": "تم العثور على يد التحكم",
++  "welcome.padNone": "لا توجد يد تحكم بعد",
++  "welcome.search": "محرك البحث",
++  "welcome.start": "ابدأ",
++  "welcome.next": "التالي",
++  "welcome.skip": "تخط"
++};
++var tables = { en, "pt-BR": ptBR, ar };
+ function t(language, key) {
+-  const table = tables[language === "en" ? "en" : "pt-BR"];
++  const table = tables[language === "en" || language === "ar" ? language : "pt-BR"];
+   return table[key] ?? en[key] ?? key;
+ }
+ function dictionary(language) {
+-  return { ...en, ...tables[language === "en" ? "en" : "pt-BR"] };
++  return { ...en, ...tables[language === "en" || language === "ar" ? language : "pt-BR"] };
+ }
+ 
+ // src/shared/status.ts
+@@ -1711,7 +1936,7 @@ var CommandRouter = class {
+         wc?.reload();
+         break;
+       case "home":
+-        h.navigate(h.store.current.homeUrl);
++        h.navigate(h.store.current.startup === "NewTab" ? newTabTarget(h.store.current) : h.store.current.homeUrl);
+         break;
+       case "settings":
+         h.navigate(Pages.settings);
+@@ -2142,7 +2367,7 @@ function parseSettings(input) {
+     uiScale: UI_SCALES.includes(Number(r.uiScale)) ? Number(r.uiScale) : d.uiScale,
+     overscan: typeof r.overscan === "number" && r.overscan >= 0 && r.overscan <= 8 ? r.overscan : d.overscan,
+     highContrast: bool(r.highContrast, d.highContrast),
+-    language: oneOf(["pt-BR", "en"], r.language, d.language),
++    language: oneOf(["pt-BR", "en", "ar"], r.language, d.language),
+     crashReports: bool(r.crashReports, d.crashReports),
+     vibration: bool(r.vibration, d.vibration),
+     sitePermissions: permissions,
+@@ -2264,7 +2489,7 @@ function isShellCommand(raw) {
+     case "page-cover":
+       return typeof c.covered === "boolean";
+     case "ui-settings":
+-      return (c.uiScale === void 0 || typeof c.uiScale === "number") && (c.overscan === void 0 || typeof c.overscan === "number") && (c.highContrast === void 0 || typeof c.highContrast === "boolean") && (c.language === void 0 || c.language === "pt-BR" || c.language === "en") && (c.crashReports === void 0 || typeof c.crashReports === "boolean");
++      return (c.uiScale === void 0 || typeof c.uiScale === "number") && (c.overscan === void 0 || typeof c.overscan === "number") && (c.highContrast === void 0 || typeof c.highContrast === "boolean") && (c.language === void 0 || c.language === "pt-BR" || c.language === "en" || c.language === "ar") && (c.crashReports === void 0 || typeof c.crashReports === "boolean");
+     case "keyboard-open":
+       return c.target === "address" || c.target === "page";
+     case "back":
+@@ -2555,7 +2780,7 @@ var PageBridge = class {
+         if (typeof m.uiScale === "number" && [0.8, 1, 1.25, 1.5].includes(m.uiScale)) patch.uiScale = m.uiScale;
+         if (typeof m.overscan === "number" && m.overscan >= 0 && m.overscan <= 8) patch.overscan = m.overscan;
+         if (typeof m.highContrast === "boolean") patch.highContrast = m.highContrast;
+-        if (m.language === "pt-BR" || m.language === "en") patch.language = m.language;
++        if (m.language === "pt-BR" || m.language === "en" || m.language === "ar") patch.language = m.language;
+         if (typeof m.crashReports === "boolean") patch.crashReports = m.crashReports;
+         if (NEW_TAB_BACKGROUNDS.includes(m.newTabBackground)) patch.newTabBackground = m.newTabBackground;
+         if (typeof m.newTabSites === "boolean") patch.newTabSites = m.newTabSites;
+@@ -3394,6 +3619,10 @@ var Shell = class {
+     if (this.window.isMinimized()) this.window.restore();
+     this.window.show();
+     this.window.focus();
++    if (args.language && args.language !== this.deps.store.current.language) {
++      this.deps.store.update((s) => ({ ...s, language: args.language }));
++      this.broadcast();
++    }
+     if (args.mode) this.applyWindowMode(args.mode, false);
+     if (args.url) this.tabs.open(args.url, { activate: true });
+     else if (args.newTab) this.newTab();
+@@ -4139,7 +4368,8 @@ function parseLaunchArgs(argv) {
+     url: argv.map(launchUrl).find((url) => url !== void 0),
+     // Both flags at once is a launcher's mistake: keep the saved mode rather than guess.
+     mode: tv === window ? void 0 : tv ? "tv" : "window",
+-    newTab: flags.includes("--new-tab")
++    newTab: flags.includes("--new-tab"),
++    language: { "--lang=ar": "ar", "--lang=en": "en", "--lang=pt-br": "pt-BR" }[flags.find((arg) => arg.startsWith("--lang=")) ?? ""]
+   };
+ }
+ 
+@@ -4261,7 +4491,12 @@ process.on("unhandledRejection", (reason) => log.error("Unhandled rejection", re
+ async function start() {
+   log.rotate();
+   log.info(`JoyChromium ${import_electron8.app.getVersion()} starting \xB7 Electron ${process.versions.electron} \xB7 Chromium ${process.versions.chrome}`);
+-  const settings = store.load();
++  let settings = store.load();
++  const launchLanguage = parseLaunchArgs(process.argv).language;
++  if (launchLanguage && launchLanguage !== settings.language) {
++    store.update((s) => ({ ...s, language: launchLanguage }));
++    settings = store.current;
++  }
+   policy.loadCached();
+   crashes.sync(settings.crashReports);
+   installProtocolHandler(distDir, favicons);
+diff --git a/dist/renderer/shell.css b/dist/renderer/shell.css
+index c564126..ffa67fb 100644
+--- a/dist/renderer/shell.css
++++ b/dist/renderer/shell.css
+@@ -804,3 +804,7 @@ body {
+   }
+ }
+ /*# sourceMappingURL=shell.css.map */
++
++/* Arabic: typed text in the address bar follows its own direction */
++#address { unicode-bidi: plaintext; }
++[dir="rtl"] svg.flip-rtl, .keys[dir="rtl"] [data-pad="submit"] .key-label { transform: scaleX(-1); }
+diff --git a/dist/renderer/shell.js b/dist/renderer/shell.js
+index 1a4e6c7..64c90ec 100644
+--- a/dist/renderer/shell.js
++++ b/dist/renderer/shell.js
+@@ -909,9 +909,234 @@ var ptBR = {
+   "welcome.next": "Avan\xE7ar",
+   "welcome.skip": "Pular"
+ };
+-var tables = { en, "pt-BR": ptBR };
++Object.assign(en, {"input.arabic": "Arabic"});
++Object.assign(ptBR, {"input.arabic": "Árabe"});
++var ar = {
++  "app.name": "JoyChromium",
++  "nav.back": "رجوع",
++  "nav.forward": "تقدم",
++  "nav.reload": "إعادة تحميل",
++  "nav.home": "الرئيسية",
++  "nav.address": "ابحث أو اكتب عنوان موقع",
++  "nav.favorite": "المفضلة",
++  "nav.adblock.enable": "تشغيل مانع الإعلانات",
++  "nav.adblock.disable": "إيقاف مانع الإعلانات",
++  "nav.adblock.title": "مانع الإعلانات",
++  "nav.tabs": "الألسنة",
++  "nav.menu": "القائمة السريعة",
++  "nav.minimize": "تصغير",
++  "nav.maximize": "تكبير",
++  "nav.restore": "استعادة",
++  "nav.close": "إغلاق",
++  "input.hint": "الأسهم للتنقل · A للكتابة · X للحذف · Y مسافة · LT للأحرف الكبيرة · القائمة للتأكيد · B للإغلاق",
++  "input.symbols": "رموز",
++  "input.accents": "أحرف بعلامات",
++  "input.letters": "أحرف إنجليزية",
++  "input.arabic": "أحرف عربية",
++  "input.space": "مسافة",
++  "input.delete": "حذف",
++  "input.shift": "أحرف كبيرة",
++  "input.ok": "موافق",
++  "input.suggestions": "اقتراحات",
++  "a11y.address": "العنوان",
++  "a11y.keyboard": "لوحة مفاتيح يد التحكم",
++  "a11y.search": "بحث",
++  "a11y.searchHistory": "البحث في السجل",
++  "a11y.searchFavorites": "البحث في المفضلة",
++  "tabs.new": "لسان جديد",
++  "tabs.close": "إغلاق اللسان",
++  "tabs.sleeping": "نائم",
++  "menu.title": "القائمة السريعة",
++  "menu.type": "اكتب عنوانا",
++  "menu.tabs": "الألسنة",
++  "menu.newTab": "لسان جديد",
++  "menu.window": "وضع النافذة",
++  "menu.tv": "وضع التلفاز (ملء الشاشة)",
++  "menu.playPause": "تشغيل / إيقاف مؤقت",
++  "menu.pictureInPicture": "صورة داخل صورة",
++  "menu.previousTrack": "المقطع السابق",
++  "menu.nextTrack": "المقطع التالي",
++  "menu.mute": "كتم صوت اللسان",
++  "menu.zoomIn": "تكبير الصفحة",
++  "menu.zoomOut": "تصغير الصفحة",
++  "menu.settings": "الإعدادات",
++  "menu.quit": "إغلاق JoyChromium",
++  "permission.title": "إذن",
++  "permission.wants": "يريد استخدام",
++  "permission.deny": "رفض",
++  "permission.denyAlways": "الرفض دائما",
++  "permission.allow": "سماح",
++  "permission.allowAlways": "السماح دائما",
++  "status.adsOn": "الإعلانات محجوبة",
++  "status.adsOff": "مانع الإعلانات متوقف",
++  "status.padOn": "يد التحكم متصلة",
++  "status.padOff": "لا توجد يد تحكم",
++  "status.blockedScheme": "محجوب · عنوان غير مدعوم",
++  "status.blockedHost": "محجوب بسياسة الأمان",
++  "status.popupBlocked": "تم حجب نافذة منبثقة",
++  "status.pageCrashed": "تعطلت الصفحة · جار إعادة التحميل",
++  "status.pageUnresponsive": "الصفحة لا تستجيب · B للرجوع، X لإعادة التحميل",
++  "status.pageResponsive": "عادت الصفحة للاستجابة",
++  "status.downloadBlocked": "تم حجب التنزيل",
++  "status.downloading": "جار التنزيل",
++  "status.downloaded": "تم التنزيل",
++  "status.downloadFailed": "فشل التنزيل",
++  "status.tabMuted": "تم كتم صوت اللسان",
++  "status.tabUnmuted": "تم تشغيل صوت اللسان",
++  "status.zoom": "التكبير",
++  "status.favoriteAdded": "أضيف إلى المفضلة",
++  "status.favoriteRemoved": "أزيل من المفضلة",
++  "status.inputMode": "وضع الإدخال",
++  "status.browsingDataCleared": "تم مسح بيانات التصفح",
++  "status.restoredAfterCrash": "تمت الاستعادة بعد إغلاق غير متوقع",
++  "home.search": "ابحث أو اكتب عنوانا",
++  "home.favorites": "المفضلة",
++  "home.sites": "روابط سريعة",
++  "home.history": "السجل",
++  "home.hint": "Y يفتح لوحة المفاتيح · الأسهم للتنقل · A للاختيار",
++  "design.title": "نظام التصميم",
++  "design.lead": "كل عناصر التحكم المخصصة ليد التحكم بألوانها الحقيقية، مع حالة التركيز الحية.",
++  "design.devOnly": "للتطوير فقط",
++  "design.hint": "الأسهم للتنقل · A للضغط · يبقى التركيز داخل الصفحة",
++  "design.name.focusRing": "إطار التركيز",
++  "design.name.button": "زر",
++  "design.name.iconButton": "زر أيقونة",
++  "design.name.card": "بطاقة / مربع",
++  "design.name.list": "قائمة / عنصر قائمة",
++  "design.name.textField": "حقل نص",
++  "design.name.toggle": "مفتاح تبديل",
++  "design.name.select": "قائمة اختيار",
++  "design.name.tabs": "ألسنة",
++  "design.name.keyboard": "لوحة المفاتيح",
++  "design.name.toast": "رسالة قصيرة",
++  "design.name.dialog": "مربع حوار / سؤال",
++  "design.name.hint": "تلميح الأزرار",
++  "design.name.settings": "بطاقة إعدادات",
++  "design.state.idle": "عادي",
++  "design.state.focus": "مركز عليه",
++  "design.state.selected": "محدد",
++  "design.state.disabled": "معطل",
++  "design.state.visible": "ظاهر",
++  "design.state.hidden": "مخفي",
++  "design.state.static": "ثابت",
++  "design.focusRing.text": "ركز علي",
++  "design.focusRing.note": "يأتي الإطار من --focus-ring و --accent",
++  "design.button.note": "أساسي وشفاف ومعطل",
++  "design.button.save": "حفظ",
++  "design.button.cancel": "إلغاء",
++  "design.button.disabled": "معطل",
++  "design.iconButton.note": "أيقونة فقط، مع اسم لقارئ الشاشة",
++  "design.iconButton.label": "إغلاق",
++  "design.card.note": "المربعات في شاشة البداية",
++  "design.card.channel": "أخبار",
++  "design.list.note": "صف من السجل أو المفضلة",
++  "design.list.remove": "إزالة",
++  "design.textField.note": "حقل البحث وزره",
++  "design.textField.placeholder": "ابحث أو اكتب عنوانا",
++  "design.textField.go": "موافق",
++  "design.toggle.note": "مفتاح تبديل مع اسمه",
++  "design.toggle.label": "تباين عال",
++  "design.toggle.hint": "الألوان نفسها بتباين أقوى",
++  "design.select.note": "قائمة اختيار تعمل بالأسهم",
++  "design.select.label": "المظهر",
++  "design.tabs.note": "ألسنة جانبية، واحد محدد",
++  "design.tabs.general": "عام",
++  "design.tabs.appearance": "المظهر",
++  "design.tabs.controller": "يد التحكم",
++  "design.keyboard.note": "الأسهم تتنقل بين المفاتيح، A يكتب",
++  "design.keyboard.label": "العنوان",
++  "design.keyboard.hint": "A يكتب · B يغلق",
++  "design.keyboard.output": "يظهر النص المكتوب هنا",
++  "design.toast.note": "رسالة قصيرة تعلن بهدوء",
++  "design.toast.show": "أظهر الرسالة",
++  "design.toast.message": "أضيف إلى المفضلة",
++  "design.dialog.note": "سؤال في الوسط بأزرار كبيرة",
++  "design.dialog.title": "السماح باستخدام الكاميرا؟",
++  "design.dialog.body": "يريد example.com استخدام الكاميرا.",
++  "design.dialog.deny": "رفض",
++  "design.dialog.allow": "سماح",
++  "design.hint.note": "رمز الزر مع نص",
++  "design.hint.select": "اختيار",
++  "design.hint.back": "رجوع",
++  "design.settings.note": "قرار واحد في كل صف",
++  "design.settings.label": "حجب الإعلانات وأدوات التتبع",
++  "design.settings.hint": "الإعدادات تحافظ على هذا الشكل",
++  "settings.title": "الإعدادات",
++  "settings.appearance": "المظهر",
++  "settings.theme": "السمة",
++  "settings.accent": "لون التمييز",
++  "settings.scale": "حجم الواجهة",
++  "settings.scaleHint": "نص أكبر للجلوس على الأريكة، وأصغر للشاشة القريبة",
++  "settings.overscan": "هامش الشاشة (Overscan)",
++  "settings.overscanHint": "يبعد المحتوى عن حواف أجهزة التلفاز التي تقص الصورة",
++  "settings.contrast": "تباين عال",
++  "settings.ntBackground": "خلفية اللسان الجديد",
++  "settings.ntWallpaper": "صورة خلفية",
++  "settings.ntGradient": "توهج بلون السمة",
++  "settings.ntSolid": "لون واحد",
++  "settings.ntSites": "روابط سريعة في اللسان الجديد",
++  "settings.ntSitesHint": "اختصاراتك ومفضلتك والمواقع الأخيرة",
++  "settings.language": "اللغة",
++  "settings.navigation": "التصفح",
++  "settings.searchEngine": "محرك البحث",
++  "settings.custom": "مخصص",
++  "settings.startup": "عند التشغيل",
++  "settings.newTab": "اللسان الجديد يفتح",
++  "settings.newTabPage": "صفحة اللسان الجديد",
++  "settings.home": "الصفحة الرئيسية",
++  "settings.shortcuts": "اختصارات في اللسان الجديد",
++  "settings.save": "حفظ",
++  "settings.controller": "يد التحكم",
++  "settings.defaultMode": "وضع الإدخال الافتراضي",
++  "settings.siteModes": "أوضاع لكل موقع",
++  "settings.media": "الوسائط وحماية المحتوى (DRM)",
++  "settings.streamingUa": "هوية متصفح الكمبيوتر في خدمات البث",
++  "settings.streamingUaHint": "يستخدم هوية متصفح الكمبيوتر حيث قد تعطي هوية التلفاز دقة أقل. أعد تحميل اللسان للتطبيق.",
++  "settings.vibration": "الاهتزاز",
++  "settings.vibrationHint": "اهتزاز قصير عندما يؤكد A، واهتزازان عند حجب شيء. فقط في أيادي التحكم التي تدعمه. متوقف افتراضيا.",
++  "settings.privacy": "الخصوصية والأمان",
++  "settings.adblock": "حجب الإعلانات وأدوات التتبع",
++  "settings.httpsOnly": "HTTPS فقط",
++  "settings.riskyDownloads": "حجب التنزيلات الخطرة",
++  "settings.tracking": "منع التتبع",
++  "settings.trackingHint": "الأساسي يحجب الإعلانات، والمتوازن يضيف قوائم أدوات التتبع، والصارم يضيف أدوات المواقع الاجتماعية",
++  "settings.trackingBasic": "أساسي",
++  "settings.trackingBalanced": "متوازن",
++  "settings.trackingStrict": "صارم",
++  "settings.doh": "DNS عبر HTTPS",
++  "settings.permissions": "أذونات المواقع",
++  "settings.crashReports": "إرسال تقارير الأعطال",
++  "settings.clearData": "مسح ملفات تعريف الارتباط والذاكرة المؤقتة وبيانات المواقع والسجل",
++  "settings.clear": "امسح الآن",
++  "settings.about": "حول البرنامج والتحديثات",
++  "settings.check": "تحقق الآن",
++  "settings.download": "تنزيل",
++  "settings.install": "أعد التشغيل وثبت",
++  "settings.engine": "محرك المتصفح (Chromium)",
++  "settings.engineNote": "يأتي مع JoyChromium ويتحدث معه",
++  "settings.ads": "محرك حجب الإعلانات",
++  "settings.drm": "Widevine (حماية المحتوى)",
++  "settings.policy": "سياسة الأمان",
++  "settings.diagnostics": "التشخيص",
++  "settings.diagnosticsHint": "يضغط سجلات آخر 7 أيام وإعداداتك في ملف داخل مجلد التنزيلات",
++  "settings.export": "تصدير",
++  "settings.forget": "نسيان",
++  "settings.none": "لا شيء بعد.",
++  "settings.saved": "تم الحفظ.",
++  "welcome.title": "مرحبا بك في JoyChromium",
++  "welcome.lead": "متصفح مصنوع للتلفاز ويد التحكم.",
++  "welcome.language": "اللغة",
++  "welcome.pad": "اضغط أي زر في يد التحكم",
++  "welcome.padFound": "تم العثور على يد التحكم",
++  "welcome.padNone": "لا توجد يد تحكم بعد",
++  "welcome.search": "محرك البحث",
++  "welcome.start": "ابدأ",
++  "welcome.next": "التالي",
++  "welcome.skip": "تخط"
++};
++var tables = { en, "pt-BR": ptBR, ar };
+ function t3(language, key) {
+-  const table = tables[language === "en" ? "en" : "pt-BR"];
++  const table = tables[language === "en" || language === "ar" ? language : "pt-BR"];
+   return table[key] ?? en[key] ?? key;
+ }
+ 
+@@ -1066,10 +1291,11 @@ function buttonGlyphs(family) {
+ }
+ 
+ // src/renderer/shell/keyboard.tsx
+-var NEXT_LAYER = { letters: "symbols", symbols: "accents", accents: "letters" };
+-var LAYER_LABEL = { letters: "&123", symbols: "\xE1\xE7", accents: "abc" };
+-var LAYER_NAME = { letters: "input.symbols", symbols: "input.accents", accents: "input.letters" };
++var NEXT_LAYER = { arabic: "letters", letters: "symbols", symbols: "accents", accents: "arabic" };
++var LAYER_LABEL = { arabic: "abc", letters: "&123", symbols: "\xE1\xE7", accents: "\u0623\u0628\u062C" };
++var LAYER_NAME = { arabic: "input.letters", letters: "input.symbols", symbols: "input.accents", accents: "input.arabic" };
+ var ROWS = {
++  arabic: [["ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر"], ["ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف"], ["ق", "ك", "ل", "م", "ن", "ه", "و", "ي", "ة", "ى"], ["ء", "أ", "إ", "آ", "ؤ", "ئ", "،", "؟", ".", "-"]],
+   letters: [[..."qwertyuiop"], [..."asdfghjkl", "-"], [..."zxcvbnm", ",", ".", "?"]],
+   symbols: [
+     ["!", "@", "#", "$", "%", "&", "*", "(", ")", "_"],
+@@ -1082,7 +1308,7 @@ var ROWS = {
+     [..."\xF2\xF9\xEE\xFB\xBF\xA1\xAA\xBA\xB0\xA7"]
+   ]
+ };
+-var SIDES = { letters: ["/", ".com"], symbols: ["www.", ".br"], accents: ["@", ".com.br"] };
++var SIDES = { arabic: ["/", ".com"], letters: ["/", ".com"], symbols: ["www.", ".br"], accents: ["@", ".com.br"] };
+ function Keyboard({ state, onInset, open }) {
+   const [mounted, setMounted] = s2(open);
+   const lastState = _2(state);
+@@ -1109,7 +1335,7 @@ function Keyboard({ state, onInset, open }) {
+   const panel = _2(null);
+   y2(() => {
+     if (open && !wasOpen.current) {
+-      setLayer("letters");
++      setLayer(shownState.language === "ar" ? "arabic" : "letters");
+       setShift(false);
+       setSelected(-1);
+     }
+@@ -1189,13 +1415,13 @@ function Keyboard({ state, onInset, open }) {
+         ]
+       }
+     )) }),
+-    /* @__PURE__ */ a3("div", { class: "keys", children: [
++    /* @__PURE__ */ a3("div", { class: "keys", dir: layer === "arabic" ? "rtl" : "ltr", children: [
+       /* @__PURE__ */ a3(Key, { col: 1, pad: "layer", glyph: glyphs.layer, label: tr(LAYER_NAME[layer]), onPress: () => setLayer(NEXT_LAYER[layer]), children: LAYER_LABEL[layer] }),
+       [..."1234567890"].map((digit) => /* @__PURE__ */ a3(Key, { onPress: () => type(digit), children: digit })),
+       /* @__PURE__ */ a3(Key, { pad: "delete", glyph: glyphs.reload, label: tr("input.delete"), onPress: backspace, children: "\u232B" }),
+       ROWS[layer].map((keys, row) => /* @__PURE__ */ a3($, { children: [
+         row === 2 ? /* @__PURE__ */ a3(Key, { col: 1, pad: "shift", glyph: glyphs.shift, label: tr("input.shift"), on: shift, onPress: () => setShift(!shift), children: "\u21E7" }) : /* @__PURE__ */ a3("span", { class: "key-gap", "aria-hidden": "true" }),
+-        keys.map((key) => /* @__PURE__ */ a3(Key, { start: key === "q", onPress: () => type(letter(key)), children: letter(key) })),
++        keys.map((key) => /* @__PURE__ */ a3(Key, { start: key === "q" || key === "\u0627", onPress: () => type(letter(key)), children: letter(key) })),
+         row === 2 ? /* @__PURE__ */ a3(Key, { pad: "submit", glyph: glyphs.menu, label: tr("input.ok"), primary: true, onPress: submit, children: "\u2192" }) : /* @__PURE__ */ a3("span", { class: "key-gap", "aria-hidden": "true" })
+       ] })),
+       /* @__PURE__ */ a3("span", { class: "key-gap", "aria-hidden": "true" }),
+@@ -1812,6 +2038,7 @@ function App() {
+     document.body.dataset.contrast = state.highContrast ? "high" : "normal";
+     document.body.dataset.mode = state.windowMode;
+     document.documentElement.lang = state.language;
++    document.documentElement.dir = state.language === "ar" ? "rtl" : "ltr";
+     const overscan = `${state.overscan}%`;
+     root2.setProperty("--safe-x", overscan);
+   }, [state.theme, state.uiScale, state.highContrast, state.windowMode, state.overscan, state.language]);
+@@ -1901,8 +2128,8 @@ function App() {
+             ] })
+           ] }),
+           /* @__PURE__ */ a3("div", { class: "bar", style: { paddingLeft: "calc(var(--safe-x) + var(--space-2))", paddingRight: "calc(var(--safe-x) + var(--space-2))" }, children: [
+-            /* @__PURE__ */ a3("button", { class: "icon-btn", "aria-label": tr("nav.back"), title: `${tr("nav.back")} \xB7 LB`, onClick: () => cmd({ type: "back" }), children: /* @__PURE__ */ a3(BackIcon, {}) }),
+-            /* @__PURE__ */ a3("button", { class: "icon-btn", "aria-label": tr("nav.forward"), title: `${tr("nav.forward")} \xB7 RB`, onClick: () => cmd({ type: "forward" }), children: /* @__PURE__ */ a3(ForwardIcon, {}) }),
++            /* @__PURE__ */ a3("button", { class: "icon-btn", "aria-label": tr("nav.back"), title: `${tr("nav.back")} \xB7 LB`, onClick: () => cmd({ type: "back" }), children: /* @__PURE__ */ a3(BackIcon, { class: "flip-rtl" }) }),
++            /* @__PURE__ */ a3("button", { class: "icon-btn", "aria-label": tr("nav.forward"), title: `${tr("nav.forward")} \xB7 RB`, onClick: () => cmd({ type: "forward" }), children: /* @__PURE__ */ a3(ForwardIcon, { class: "flip-rtl" }) }),
+             /* @__PURE__ */ a3("button", { class: "icon-btn", "aria-label": tr("nav.reload"), title: `${tr("nav.reload")} \xB7 X`, onClick: () => cmd({ type: "reload" }), children: /* @__PURE__ */ a3(ReloadIcon, {}) }),
+             /* @__PURE__ */ a3(AddressBar, { url: state.activeUrl, focused: addressFocused, setFocused: setAddressFocused, language: state.language, keyboard: Boolean(state.keyboard?.target === "address"), children: [
+               /* @__PURE__ */ a3(Toasts, { status: state.status }),
+@@ -2100,6 +2327,7 @@ function AddressBar({ url, focused, setFocused, language, keyboard, children })
+           {
+             ref: input,
+             id: "address",
++            dir: "auto",
+             "aria-label": t3(language, "a11y.address"),
+             placeholder: t3(language, "nav.address"),
+             autocomplete: "off",
+-- 
+2.56.0.windows.4
+

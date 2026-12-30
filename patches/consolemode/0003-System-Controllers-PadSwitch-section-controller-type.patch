@@ -1,0 +1,388 @@
+From 39d15fc82353b6b81b0d659a26b598e347305412 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Wed, 30 Dec 2026 07:20:59 +0300
+Subject: [PATCH 3/5] System > Controllers: PadSwitch section (controller type,
+ pause, open)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/cm-app/locales/ar-SA.json |  17 +++-
+ crates/cm-app/locales/de-DE.json |  17 +++-
+ crates/cm-app/locales/en-US.json |  17 +++-
+ crates/cm-app/locales/es-ES.json |  17 +++-
+ crates/cm-app/locales/fr-FR.json |  17 +++-
+ crates/cm-app/locales/ru-RU.json |  17 +++-
+ crates/cm-app/src/i18n.rs        |   2 +-
+ crates/cm-app/src/main.rs        |   1 +
+ crates/cm-app/src/padswitch.rs   | 145 +++++++++++++++++++++++++++++++
+ crates/cm-app/src/settings.rs    |   7 ++
+ 10 files changed, 250 insertions(+), 7 deletions(-)
+ create mode 100644 crates/cm-app/src/padswitch.rs
+
+diff --git a/crates/cm-app/locales/ar-SA.json b/crates/cm-app/locales/ar-SA.json
+index cc823f8..ce1a5b2 100644
+--- a/crates/cm-app/locales/ar-SA.json
++++ b/crates/cm-app/locales/ar-SA.json
+@@ -465,5 +465,20 @@
+   "Áudio": "الصوت",
+   "Áudio: {0}": "الصوت: {0}",
+   "Âmbar": "كهرماني",
+-  "Última vez": "آخر لعب"
++  "Última vez": "آخر لعب",
++  "Converter controles (PadSwitch)": "تحويل أيادي التحكم (PadSwitch)",
++  "Tipo dos controles": "نوع أيادي التحكم",
++  "O PadSwitch transforma os controles em Xbox ou PS4. Se estiver fechado, ele abre na bandeja.": "يحول PadSwitch أيادي التحكم إلى Xbox أو PS4. إذا كان مغلقا يفتح بجانب الساعة.",
++  "Pausar a conversão": "إيقاف التحويل مؤقتا",
++  "Os controles voltam ao original sem fechar o PadSwitch.": "تعود أيادي التحكم إلى نوعها الأصلي دون إغلاق PadSwitch.",
++  "Abrir o PadSwitch": "فتح PadSwitch",
++  "Bateria, calibragem, botões e os seus perfis ficam na janela do PadSwitch.": "البطارية والمعايرة والأزرار وبروفايلاتك في نافذة PadSwitch.",
++  "Não encontrado": "غير موجود",
++  "Baixar": "تنزيل",
++  "Personalizado": "مخصص",
++  "Todos Xbox": "الكل Xbox",
++  "Todos PS4": "الكل PS4",
++  "Todos originais (sem conversão)": "الكل أصلي (بدون تحويل)",
++  "Brawlhalla (até 8 jogadores)": "Brawlhalla (حتى 8 لاعبين)",
++  "Não foi possível abrir o PadSwitch": "تعذر فتح PadSwitch"
+ }
+diff --git a/crates/cm-app/locales/de-DE.json b/crates/cm-app/locales/de-DE.json
+index 1a08264..73cd5e3 100644
+--- a/crates/cm-app/locales/de-DE.json
++++ b/crates/cm-app/locales/de-DE.json
+@@ -451,5 +451,20 @@
+   "Áudio": "Audio",
+   "Áudio: {0}": "Audio: {0}",
+   "Âmbar": "Bernstein",
+-  "Última vez": "Zuletzt gespielt"
++  "Última vez": "Zuletzt gespielt",
++  "Converter controles (PadSwitch)": "Controller umwandeln (PadSwitch)",
++  "Tipo dos controles": "Controller-Typ",
++  "O PadSwitch transforma os controles em Xbox ou PS4. Se estiver fechado, ele abre na bandeja.": "PadSwitch macht deine Controller zu Xbox- oder PS4-Controllern. Ist es geschlossen, startet es im Infobereich.",
++  "Pausar a conversão": "Umwandlung pausieren",
++  "Os controles voltam ao original sem fechar o PadSwitch.": "Die Controller werden wieder zu ihrem ursprünglichen Typ, ohne PadSwitch zu schließen.",
++  "Abrir o PadSwitch": "PadSwitch öffnen",
++  "Bateria, calibragem, botões e os seus perfis ficam na janela do PadSwitch.": "Akku, Kalibrierung, Tasten und deine eigenen Profile findest du im PadSwitch-Fenster.",
++  "Não encontrado": "Nicht gefunden",
++  "Baixar": "Herunterladen",
++  "Personalizado": "Benutzerdefiniert",
++  "Todos Xbox": "Alle als Xbox",
++  "Todos PS4": "Alle als PS4",
++  "Todos originais (sem conversão)": "Alle original (keine Umwandlung)",
++  "Brawlhalla (até 8 jogadores)": "Brawlhalla (bis zu 8 Spieler)",
++  "Não foi possível abrir o PadSwitch": "PadSwitch konnte nicht geöffnet werden"
+ }
+diff --git a/crates/cm-app/locales/en-US.json b/crates/cm-app/locales/en-US.json
+index 323a889..5d83041 100644
+--- a/crates/cm-app/locales/en-US.json
++++ b/crates/cm-app/locales/en-US.json
+@@ -451,5 +451,20 @@
+   "Áudio": "Audio",
+   "Áudio: {0}": "Audio: {0}",
+   "Âmbar": "Amber",
+-  "Última vez": "Last played"
++  "Última vez": "Last played",
++  "Converter controles (PadSwitch)": "Convert controllers (PadSwitch)",
++  "Tipo dos controles": "Controller type",
++  "O PadSwitch transforma os controles em Xbox ou PS4. Se estiver fechado, ele abre na bandeja.": "PadSwitch turns your controllers into Xbox or PS4 controllers. If it is closed, it opens in the tray.",
++  "Pausar a conversão": "Pause conversion",
++  "Os controles voltam ao original sem fechar o PadSwitch.": "The controllers go back to their original type without closing PadSwitch.",
++  "Abrir o PadSwitch": "Open PadSwitch",
++  "Bateria, calibragem, botões e os seus perfis ficam na janela do PadSwitch.": "Battery, calibration, buttons and your own profiles are in the PadSwitch window.",
++  "Não encontrado": "Not found",
++  "Baixar": "Download",
++  "Personalizado": "Custom",
++  "Todos Xbox": "All Xbox",
++  "Todos PS4": "All PS4",
++  "Todos originais (sem conversão)": "All original (no conversion)",
++  "Brawlhalla (até 8 jogadores)": "Brawlhalla (up to 8 players)",
++  "Não foi possível abrir o PadSwitch": "Couldn't open PadSwitch"
+ }
+diff --git a/crates/cm-app/locales/es-ES.json b/crates/cm-app/locales/es-ES.json
+index 75a9149..73b088d 100644
+--- a/crates/cm-app/locales/es-ES.json
++++ b/crates/cm-app/locales/es-ES.json
+@@ -451,5 +451,20 @@
+   "Áudio": "Audio",
+   "Áudio: {0}": "Audio: {0}",
+   "Âmbar": "Ámbar",
+-  "Última vez": "Última vez"
++  "Última vez": "Última vez",
++  "Converter controles (PadSwitch)": "Convertir mandos (PadSwitch)",
++  "Tipo dos controles": "Tipo de mandos",
++  "O PadSwitch transforma os controles em Xbox ou PS4. Se estiver fechado, ele abre na bandeja.": "PadSwitch convierte tus mandos en mandos de Xbox o PS4. Si está cerrado, se abre en la bandeja.",
++  "Pausar a conversão": "Pausar la conversión",
++  "Os controles voltam ao original sem fechar o PadSwitch.": "Los mandos vuelven a su tipo original sin cerrar PadSwitch.",
++  "Abrir o PadSwitch": "Abrir PadSwitch",
++  "Bateria, calibragem, botões e os seus perfis ficam na janela do PadSwitch.": "La batería, la calibración, los botones y tus perfiles están en la ventana de PadSwitch.",
++  "Não encontrado": "No encontrado",
++  "Baixar": "Descargar",
++  "Personalizado": "Personalizado",
++  "Todos Xbox": "Todos como Xbox",
++  "Todos PS4": "Todos como PS4",
++  "Todos originais (sem conversão)": "Todos originales (sin conversión)",
++  "Brawlhalla (até 8 jogadores)": "Brawlhalla (hasta 8 jugadores)",
++  "Não foi possível abrir o PadSwitch": "No se pudo abrir PadSwitch"
+ }
+diff --git a/crates/cm-app/locales/fr-FR.json b/crates/cm-app/locales/fr-FR.json
+index fd22664..d654cf9 100644
+--- a/crates/cm-app/locales/fr-FR.json
++++ b/crates/cm-app/locales/fr-FR.json
+@@ -451,5 +451,20 @@
+   "Áudio": "Audio",
+   "Áudio: {0}": "Audio : {0}",
+   "Âmbar": "Ambre",
+-  "Última vez": "Dernière partie"
++  "Última vez": "Dernière partie",
++  "Converter controles (PadSwitch)": "Convertir les manettes (PadSwitch)",
++  "Tipo dos controles": "Type de manettes",
++  "O PadSwitch transforma os controles em Xbox ou PS4. Se estiver fechado, ele abre na bandeja.": "PadSwitch transforme vos manettes en manettes Xbox ou PS4. S'il est fermé, il s'ouvre dans la zone de notification.",
++  "Pausar a conversão": "Mettre la conversion en pause",
++  "Os controles voltam ao original sem fechar o PadSwitch.": "Les manettes reprennent leur type d'origine sans fermer PadSwitch.",
++  "Abrir o PadSwitch": "Ouvrir PadSwitch",
++  "Bateria, calibragem, botões e os seus perfis ficam na janela do PadSwitch.": "La batterie, le calibrage, les boutons et vos profils se trouvent dans la fenêtre de PadSwitch.",
++  "Não encontrado": "Introuvable",
++  "Baixar": "Télécharger",
++  "Personalizado": "Personnalisé",
++  "Todos Xbox": "Toutes en Xbox",
++  "Todos PS4": "Toutes en PS4",
++  "Todos originais (sem conversão)": "Toutes d'origine (sans conversion)",
++  "Brawlhalla (até 8 jogadores)": "Brawlhalla (jusqu'à 8 joueurs)",
++  "Não foi possível abrir o PadSwitch": "Impossible d'ouvrir PadSwitch"
+ }
+diff --git a/crates/cm-app/locales/ru-RU.json b/crates/cm-app/locales/ru-RU.json
+index c57d864..17535fd 100644
+--- a/crates/cm-app/locales/ru-RU.json
++++ b/crates/cm-app/locales/ru-RU.json
+@@ -459,5 +459,20 @@
+   "Áudio": "Звук",
+   "Áudio: {0}": "Звук: {0}",
+   "Âmbar": "Янтарь",
+-  "Última vez": "Последний раз"
++  "Última vez": "Последний раз",
++  "Converter controles (PadSwitch)": "Преобразование контроллеров (PadSwitch)",
++  "Tipo dos controles": "Тип контроллеров",
++  "O PadSwitch transforma os controles em Xbox ou PS4. Se estiver fechado, ele abre na bandeja.": "PadSwitch превращает ваши контроллеры в контроллеры Xbox или PS4. Если он закрыт, он запустится в области уведомлений.",
++  "Pausar a conversão": "Приостановить преобразование",
++  "Os controles voltam ao original sem fechar o PadSwitch.": "Контроллеры вернутся к исходному типу, а PadSwitch останется открытым.",
++  "Abrir o PadSwitch": "Открыть PadSwitch",
++  "Bateria, calibragem, botões e os seus perfis ficam na janela do PadSwitch.": "Заряд, калибровка, кнопки и ваши профили находятся в окне PadSwitch.",
++  "Não encontrado": "Не найден",
++  "Baixar": "Скачать",
++  "Personalizado": "Свой",
++  "Todos Xbox": "Все как Xbox",
++  "Todos PS4": "Все как PS4",
++  "Todos originais (sem conversão)": "Все исходные (без преобразования)",
++  "Brawlhalla (até 8 jogadores)": "Brawlhalla (до 8 игроков)",
++  "Não foi possível abrir o PadSwitch": "Не удалось открыть PadSwitch"
+ }
+diff --git a/crates/cm-app/src/i18n.rs b/crates/cm-app/src/i18n.rs
+index 474def8..1dddf00 100644
+--- a/crates/cm-app/src/i18n.rs
++++ b/crates/cm-app/src/i18n.rs
+@@ -424,7 +424,7 @@ mod tests {
+         ("de-DE", &["Beta", "Apps", "Console Mode", "HDR", "Jade", "Notebook", "PlayStation", "Software", "VRR", "Xbox"]),
+         ("en-US", &["Beta", "Apps", "Console", "Console Mode", "HDR", "Jade", "Menu", "PlayStation", "Software", "TV", "TV (HDMI)", "Tour", "VRR", "Volume", "Volume ↑↓", "Xbox", "experimental", "{0} h {1} min", "{0} min"]),
+         ("es-ES", &[
+-            "Beta", "Abrir", "Argumentos", "Automático", "Canal", "Cancelar", "Console Mode", "Controles", "Entrar", "Estado", "Estilo", "HDR", "Idioma", "Instalando…", "Jade", "Lenta", "Modo Xbox", "Mover", "Navegador (JoyChromium)", "PlayStation",
++            "Beta", "Abrir", "Argumentos", "Personalizado", "Automático", "Canal", "Cancelar", "Console Mode", "Controles", "Entrar", "Estado", "Estilo", "HDR", "Idioma", "Instalando…", "Jade", "Lenta", "Modo Xbox", "Mover", "Navegador (JoyChromium)", "PlayStation",
+             "Rápida", "Sistema", "Software", "Suave", "TV", "TV (HDMI)", "Tema", "VRR", "Xbox", "experimental", "menos de 1 min", "nunca", "Última vez", "{0} de {1}", "{0} h {1} min", "{0} min",
+         ]),
+         ("fr-FR", &["Beta", "Canal", "Console", "Console Mode", "HDR", "Jade", "Limite de FPS", "Limite ↑↓", "Menu", "PlayStation", "TV", "TV (HDMI)", "VRR", "Volume", "Volume ↑↓", "Xbox", "{0} h {1} min", "{0} min"]),
+diff --git a/crates/cm-app/src/main.rs b/crates/cm-app/src/main.rs
+index 259b271..941505a 100644
+--- a/crates/cm-app/src/main.rs
++++ b/crates/cm-app/src/main.rs
+@@ -23,6 +23,7 @@ mod i18n;
+ mod input;
+ mod overlays;
+ mod pad_shortcuts;
++mod padswitch;
+ mod report;
+ mod settings;
+ mod sound;
+diff --git a/crates/cm-app/src/padswitch.rs b/crates/cm-app/src/padswitch.rs
+new file mode 100644
+index 0000000..35d3e4e
+--- /dev/null
++++ b/crates/cm-app/src/padswitch.rs
+@@ -0,0 +1,145 @@
++//! Sistema → Controles → PadSwitch (github.com/blbl25522-design/PadSwitch): the controllers as Xbox,
++//! PS4 or themselves, picked from the couch. PadSwitch takes `--profile <id>`, `--pause`, `--resume`
++//! and `--show`, hands them to the open one (or opens in the tray to do it), and writes what it runs
++//! and where it lives to `%LOCALAPPDATA%\PadSwitch\status.txt`.
++
++use std::{path::{Path, PathBuf}, sync::Mutex, time::Duration};
++
++use gpui::Context;
++
++use crate::{home::Console, i18n::{n, t}, settings::{Value, intern}};
++
++pub const SECTION: &str = n("Converter controles (PadSwitch)");
++pub const TYPE_ROW: &str = n("Tipo dos controles");
++pub const TYPE_DESC: &str = n("O PadSwitch transforma os controles em Xbox ou PS4. Se estiver fechado, ele abre na bandeja.");
++pub const PAUSE_ROW: &str = n("Pausar a conversão");
++pub const PAUSE_DESC: &str = n("Os controles voltam ao original sem fechar o PadSwitch.");
++pub const OPEN_ROW: &str = n("Abrir o PadSwitch");
++pub const OPEN_DESC: &str = n("Bateria, calibragem, botões e os seus perfis ficam na janela do PadSwitch.");
++pub const NOT_FOUND: &str = n("Não encontrado");
++const DOWNLOAD: &str = n("Baixar");
++const CUSTOM: &str = n("Personalizado");
++
++const ROWS: [&str; 3] = [TYPE_ROW, PAUSE_ROW, OPEN_ROW];
++const RELEASES: &str = "https://github.com/blbl25522-design/PadSwitch/releases/latest";
++/// PadSwitch's ready-made profiles, by id.
++const BUILT_INS: [(&str, &str); 4] = [
++    ("*xbox", n("Todos Xbox")),
++    ("*ps4", n("Todos PS4")),
++    ("*original", n("Todos originais (sem conversão)")),
++    ("*brawlhalla", n("Brawlhalla (até 8 jogadores)")),
++];
++
++/// The profile ids behind the choices shown now ("" for a setup that is no profile).
++static IDS: Mutex<Vec<String>> = Mutex::new(Vec::new());
++
++struct State { exe: Option<String>, profile: String, paused: bool, custom: Vec<String> }
++
++fn folder() -> Option<PathBuf> { std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("PadSwitch")) }
++
++/// `key=value` from PadSwitch's small text files.
++fn field(text: &str, key: &str) -> Option<String> {
++    text.lines().find_map(|l| l.trim_start_matches('\u{feff}').strip_prefix(key)).map(|v| v.trim().to_string())
++}
++
++/// The sections of PadSwitch's profiles file: its own profiles, by name.
++pub fn custom_profiles(text: &str) -> Vec<String> {
++    text.lines()
++        .filter_map(|l| l.trim_start_matches('\u{feff}').trim().strip_prefix('[').and_then(|l| l.strip_suffix(']')))
++        .map(|s| s.trim().to_string())
++        .filter(|s| !s.is_empty())
++        .collect()
++}
++
++fn read() -> State {
++    let dir = folder();
++    let text = |name: &str| dir.as_ref().and_then(|d| std::fs::read_to_string(d.join(name)).ok()).unwrap_or_default();
++    let status = text("status.txt");
++    let running = cm_platform::launch::is_running("PadSwitch");
++    let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
++    let exe = field(&status, "exe=")
++        .into_iter()
++        .chain([format!(r"{local}\Programs\PadSwitch\PadSwitch.exe"), format!(r"{local}\PadSwitch\PadSwitch.exe")])
++        .find(|p| !p.is_empty() && Path::new(p).is_file());
++    // the open PadSwitch says what it runs; a closed one starts with the profile it saved
++    let profile = if running { field(&status, "profile=") } else { None }
++        .or_else(|| field(&text("settings.txt"), "profile="))
++        .unwrap_or_default();
++    let paused = running && field(&status, "paused=").as_deref() == Some("1");
++    State { exe, profile, paused, custom: custom_profiles(&text("profiles.txt")) }
++}
++
++impl Console {
++    /// Controles opened, or a command went through: the rows show what PadSwitch runs now.
++    pub(crate) fn refresh_padswitch(&mut self) {
++        let s = read();
++        let mut ids: Vec<String> = BUILT_INS.iter().map(|(id, _)| id.to_string()).collect();
++        let mut labels: Vec<&'static str> = BUILT_INS.iter().map(|(_, label)| *label).collect();
++        for name in &s.custom { ids.push(name.clone()); labels.push(intern(name)); }
++        let sel = match ids.iter().position(|id| *id == s.profile) {
++            Some(i) => i,
++            None => { ids.push(String::new()); labels.push(CUSTOM); ids.len() - 1 }
++        };
++        *IDS.lock().unwrap_or_else(|e| e.into_inner()) = ids;
++        let found = s.exe.is_some();
++        let rows = self.system.iter_mut().flat_map(|c| c.sections.iter_mut()).filter(|s| s.title == SECTION).flat_map(|s| s.rows.iter_mut());
++        for r in rows {
++            r.value = match r.title {
++                TYPE_ROW if found => Value::Choice(labels.clone(), sel),
++                TYPE_ROW => Value::Info(NOT_FOUND),
++                PAUSE_ROW if found => Value::Toggle(s.paused),
++                PAUSE_ROW => Value::DisabledLink,
++                _ => Value::Link(if found { None } else { Some(DOWNLOAD) }),
++            };
++        }
++    }
++
++    pub(crate) fn is_padswitch_row(title: &str) -> bool { ROWS.contains(&title) }
++
++    /// A PadSwitch row was pressed or a choice picked: PadSwitch is told, then read again.
++    pub(crate) fn padswitch_row_changed(&mut self, title: &str, value: Value, cx: &mut Context<Self>) {
++        let Some(exe) = read().exe else {
++            crate::startup_log("PadSwitch: não encontrado, abrindo a página de download");
++            cm_platform::launch::open(RELEASES);
++            return;
++        };
++        let args = match (title, &value) {
++            (TYPE_ROW, Value::Choice(_, i)) => {
++                let id = IDS.lock().unwrap_or_else(|e| e.into_inner()).get(*i).cloned().unwrap_or_default();
++                if id.is_empty() { return; }
++                format!("--profile \"{}\"", id.replace('"', ""))
++            }
++            (PAUSE_ROW, Value::Toggle(on)) => if *on { "--pause".into() } else { "--resume".into() },
++            (OPEN_ROW, _) => "--show".into(),
++            _ => return,
++        };
++        if cm_platform::launch::start_exe(&exe, &args).is_none() {
++            self.show_toast(t("Não foi possível abrir o PadSwitch"), cx);
++            return self.refresh_padswitch();
++        }
++        crate::startup_log(&format!("PadSwitch: {args}"));
++        // PadSwitch writes what it runs a moment later
++        cx.spawn(async move |this, cx| {
++            for wait in [700, 1500] {
++                cx.background_executor().timer(Duration::from_millis(wait)).await;
++                let _ = this.update(cx, |c, cx| { c.refresh_padswitch(); cx.notify(); });
++            }
++        }).detach();
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn reads_padswitch_files() {
++        let status = "\u{feff}exe=C:\\Games\\PadSwitch\\PadSwitch.exe\nprofile=*ps4\npaused=1\n";
++        assert_eq!(field(status, "exe=").as_deref(), Some(r"C:\Games\PadSwitch\PadSwitch.exe"));
++        assert_eq!(field(status, "profile=").as_deref(), Some("*ps4"));
++        assert_eq!(field(status, "paused=").as_deref(), Some("1"));
++        assert_eq!(field(status, "lang="), None);
++        let profiles = "\u{feff}[Sofá]\nothers=Xbox\npad=abc\tPs4\tPad\n\n[ Rocket League ]\nothers=Ps4\n\n[]\n";
++        assert_eq!(custom_profiles(profiles), vec!["Sofá".to_string(), "Rocket League".to_string()]);
++    }
++}
+diff --git a/crates/cm-app/src/settings.rs b/crates/cm-app/src/settings.rs
+index 88d5837..ae1f136 100644
+--- a/crates/cm-app/src/settings.rs
++++ b/crates/cm-app/src/settings.rs
+@@ -116,6 +116,11 @@ pub fn system() -> Vec<Category> {
+                 r(pads::AUTO_START_ROW, "Com o Console Mode na bandeja, ligar um controle traz o app para a frente.", Value::Toggle(false)),
+                 r(crate::wake::WAKE_ROW, "Deixa o adaptador sem fio Xbox, o Bluetooth ou o controle no cabo acordarem o PC da suspensão quando você aperta o botão central do controle. O Windows pede permissão de administrador. Não acorda o PC desligado ou em hibernação, e alguns PCs cortam a energia do Bluetooth ao suspender. Com “Entrar ao conectar o controle” ligado, o PC já acorda no modo console.", Value::Link(None)),
+             ]},
++            Section { title: crate::padswitch::SECTION, rows: vec![
++                r(crate::padswitch::TYPE_ROW, crate::padswitch::TYPE_DESC, Value::Info(crate::padswitch::NOT_FOUND)),
++                r(crate::padswitch::PAUSE_ROW, crate::padswitch::PAUSE_DESC, Value::Toggle(false)),
++                r(crate::padswitch::OPEN_ROW, crate::padswitch::OPEN_DESC, Value::Link(None)),
++            ]},
+             Section { title: "Mouse pelo controle", rows: vec![
+                 r(pads::MOUSE_ROW, "Fora das sessões e com o app em segundo plano: o analógico esquerdo move o ponteiro, A clica, B clica com o botão direito e o analógico direito rola.", Value::Toggle(false)),
+                 r(pads::SPEED_ROW, "Quão rápido o ponteiro anda.", choice(&["Média", "Rápida", "Lenta"])),
+@@ -525,6 +530,7 @@ impl Console {
+         }
+         if title == INTRO_PREVIEW_ROW { return self.preview_intro(cx); }
+         if title == crate::wake::WAKE_ROW { return self.wake_row_pressed(cx); }
++        if Console::is_padswitch_row(title) { return self.padswitch_row_changed(title, value, cx); }
+         match title {
+             // gathers a diagnostic report, copies and saves it, and opens a new issue on GitHub (the owner triages there)
+             "Relatar um problema" => return self.report_problem(cx),
+@@ -602,6 +608,7 @@ impl Console {
+     fn open_category(&mut self, i: usize, cx: &mut Context<Self>) {
+         // the controller wake row reads the adapters the first time Controles opens
+         if self.system[i].sections.iter().flat_map(|s| s.rows.iter()).any(|r| r.title == crate::wake::WAKE_ROW) { self.check_wake(cx); }
++        if self.system[i].sections.iter().any(|s| s.title == crate::padswitch::SECTION) { self.refresh_padswitch(); }
+         if !crate::gaming_home::ENABLED && self.system[i].icon == glyph::POWER {
+             self.refresh_legacy_home(cx);
+         } else if self.system[i].sections.iter().any(|s| s.title == gaming_home_settings::SECTION) {
+-- 
+2.56.0.windows.4
+

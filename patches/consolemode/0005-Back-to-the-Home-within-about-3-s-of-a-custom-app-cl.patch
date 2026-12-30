@@ -1,0 +1,184 @@
+From 00b3bd0dbc24eb64d45d603fb69897c1ab400971 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Wed, 30 Dec 2026 09:04:47 +0300
+Subject: [PATCH 5/5] Back to the Home within about 3 s of a custom app
+ closing; the Home shortcut ends a session
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/cm-app/locales/ar-SA.json   |  2 +-
+ crates/cm-app/locales/de-DE.json   |  2 +-
+ crates/cm-app/locales/en-US.json   |  2 +-
+ crates/cm-app/locales/es-ES.json   |  2 +-
+ crates/cm-app/locales/fr-FR.json   |  2 +-
+ crates/cm-app/locales/ru-RU.json   |  2 +-
+ crates/cm-app/src/engine.rs        |  2 +-
+ crates/cm-app/src/pad_shortcuts.rs | 13 +++++++++++--
+ crates/cm-app/src/settings.rs      |  2 +-
+ crates/cm-core/src/session.rs      |  7 ++++---
+ 10 files changed, 23 insertions(+), 13 deletions(-)
+
+diff --git a/crates/cm-app/locales/ar-SA.json b/crates/cm-app/locales/ar-SA.json
+index e8d697f..ae98062 100644
+--- a/crates/cm-app/locales/ar-SA.json
++++ b/crates/cm-app/locales/ar-SA.json
+@@ -364,7 +364,7 @@
+   "Se você não confirmar, tudo volta sozinho.": "إذا لم تؤكد، يعود كل شيء تلقائيا.",
+   "Segurar ☰ (padrão)": "الضغط المطول على ☰ (افتراضي)",
+   "Segure os botões e depois solte…": "اضغط الأزرار مطولا ثم اتركها…",
+-  "Segure por 1 s, com o Console Mode na bandeja ou atrás de outras janelas.": "اضغط مطولا لمدة ثانية، وConsole Mode في علبة النظام أو خلف نوافذ أخرى.",
++  "Segure por 1 s: traz o Console Mode da bandeja ou de trás de outras janelas. Numa sessão, encerra e volta à Home.": "اضغط مطولا ثانية واحدة: يُظهر Console Mode من شريط المهام أو من خلف النوافذ الأخرى. أثناء الجلسة، ينهيها ويعيدك إلى الرئيسية.",
+   "Segure ☰ (Menu/Options) para abrir o menu da sessão por cima do jogo: janelas, tela e som, volume, FPS e encerrar a sessão.": "اضغط مطولا على ☰ (Menu/Options) لفتح قائمة الجلسة فوق اللعبة: النوافذ، والشاشة والصوت، ومستوى الصوت، وFPS، وإنهاء الجلسة.",
+   "Selecionar": "اختيار",
+   "Sem limite": "بلا حد",
+diff --git a/crates/cm-app/locales/de-DE.json b/crates/cm-app/locales/de-DE.json
+index 81d579d..486be8f 100644
+--- a/crates/cm-app/locales/de-DE.json
++++ b/crates/cm-app/locales/de-DE.json
+@@ -364,7 +364,7 @@
+   "Se você não confirmar, tudo volta sozinho.": "Wenn du nicht bestätigst, wird alles von selbst zurückgesetzt.",
+   "Segurar ☰ (padrão)": "☰ halten (Standard)",
+   "Segure os botões e depois solte…": "Halte die Tasten gedrückt und lass sie dann los…",
+-  "Segure por 1 s, com o Console Mode na bandeja ou atrás de outras janelas.": "1 s lang halten, wenn Console Mode im Infobereich oder hinter anderen Fenstern liegt.",
++  "Segure por 1 s: traz o Console Mode da bandeja ou de trás de outras janelas. Numa sessão, encerra e volta à Home.": "1 s halten: holt Console Mode aus dem Infobereich oder hinter anderen Fenstern hervor. In einer Sitzung beendet es sie und kehrt zum Home zurück.",
+   "Segure ☰ (Menu/Options) para abrir o menu da sessão por cima do jogo: janelas, tela e som, volume, FPS e encerrar a sessão.": "Halte ☰ (Menu/Options) gedrückt, um das Sitzungsmenü über dem Spiel zu öffnen: Fenster, Bildschirm und Ton, Lautstärke, FPS und Sitzung beenden.",
+   "Selecionar": "Auswählen",
+   "Sem limite": "Kein Limit",
+diff --git a/crates/cm-app/locales/en-US.json b/crates/cm-app/locales/en-US.json
+index 212cbcf..527e978 100644
+--- a/crates/cm-app/locales/en-US.json
++++ b/crates/cm-app/locales/en-US.json
+@@ -364,7 +364,7 @@
+   "Se você não confirmar, tudo volta sozinho.": "If you don't confirm, everything goes back on its own.",
+   "Segurar ☰ (padrão)": "Hold ☰ (default)",
+   "Segure os botões e depois solte…": "Hold the buttons, then let go…",
+-  "Segure por 1 s, com o Console Mode na bandeja ou atrás de outras janelas.": "Hold for 1 s, with Console Mode in the tray or behind other windows.",
++  "Segure por 1 s: traz o Console Mode da bandeja ou de trás de outras janelas. Numa sessão, encerra e volta à Home.": "Hold for 1 s: brings Console Mode back from the tray or from behind other windows. In a session, ends it and goes back to the Home.",
+   "Segure ☰ (Menu/Options) para abrir o menu da sessão por cima do jogo: janelas, tela e som, volume, FPS e encerrar a sessão.": "Hold ☰ (Menu/Options) to open the session menu over the game: windows, screen and sound, volume, FPS and ending the session.",
+   "Selecionar": "Select",
+   "Sem limite": "No limit",
+diff --git a/crates/cm-app/locales/es-ES.json b/crates/cm-app/locales/es-ES.json
+index 9d21be9..fcaa1af 100644
+--- a/crates/cm-app/locales/es-ES.json
++++ b/crates/cm-app/locales/es-ES.json
+@@ -364,7 +364,7 @@
+   "Se você não confirmar, tudo volta sozinho.": "Si no confirmas, todo vuelve solo.",
+   "Segurar ☰ (padrão)": "Mantener ☰ (predeterminado)",
+   "Segure os botões e depois solte…": "Mantén los botones y luego suéltalos…",
+-  "Segure por 1 s, com o Console Mode na bandeja ou atrás de outras janelas.": "Mantenlo 1 s, con Console Mode en la bandeja o detrás de otras ventanas.",
++  "Segure por 1 s: traz o Console Mode da bandeja ou de trás de outras janelas. Numa sessão, encerra e volta à Home.": "Mantén 1 s: trae Console Mode desde la bandeja o desde detrás de otras ventanas. En una sesión, la termina y vuelve al inicio.",
+   "Segure ☰ (Menu/Options) para abrir o menu da sessão por cima do jogo: janelas, tela e som, volume, FPS e encerrar a sessão.": "Mantén ☰ (Menu/Options) para abrir el menú de la sesión sobre el juego: ventanas, pantalla y sonido, volumen, FPS y terminar la sesión.",
+   "Selecionar": "Seleccionar",
+   "Sem limite": "Sin límite",
+diff --git a/crates/cm-app/locales/fr-FR.json b/crates/cm-app/locales/fr-FR.json
+index 7c1af6b..cd89e94 100644
+--- a/crates/cm-app/locales/fr-FR.json
++++ b/crates/cm-app/locales/fr-FR.json
+@@ -364,7 +364,7 @@
+   "Se você não confirmar, tudo volta sozinho.": "Si vous ne confirmez pas, tout revient tout seul.",
+   "Segurar ☰ (padrão)": "Maintenir ☰ (par défaut)",
+   "Segure os botões e depois solte…": "Maintenez les boutons, puis relâchez…",
+-  "Segure por 1 s, com o Console Mode na bandeja ou atrás de outras janelas.": "Maintenez 1 s, avec Console Mode dans la zone de notification ou derrière d'autres fenêtres.",
++  "Segure por 1 s: traz o Console Mode da bandeja ou de trás de outras janelas. Numa sessão, encerra e volta à Home.": "Maintenir 1 s : ramène Console Mode depuis la zone de notification ou de derrière les autres fenêtres. Pendant une session, la termine et revient à l'accueil.",
+   "Segure ☰ (Menu/Options) para abrir o menu da sessão por cima do jogo: janelas, tela e som, volume, FPS e encerrar a sessão.": "Maintenez ☰ (Menu/Options) pour ouvrir le menu de session par-dessus le jeu : fenêtres, écran et son, volume, FPS et fin de la session.",
+   "Selecionar": "Sélectionner",
+   "Sem limite": "Sans limite",
+diff --git a/crates/cm-app/locales/ru-RU.json b/crates/cm-app/locales/ru-RU.json
+index c2fc6a5..a059a54 100644
+--- a/crates/cm-app/locales/ru-RU.json
++++ b/crates/cm-app/locales/ru-RU.json
+@@ -364,7 +364,7 @@
+   "Se você não confirmar, tudo volta sozinho.": "Если вы не подтвердите, всё вернётся само.",
+   "Segurar ☰ (padrão)": "Удерживать ☰ (по умолчанию)",
+   "Segure os botões e depois solte…": "Удерживайте кнопки, затем отпустите…",
+-  "Segure por 1 s, com o Console Mode na bandeja ou atrás de outras janelas.": "Удерживайте 1 с, когда Console Mode свёрнут в область уведомлений или скрыт за другими окнами.",
++  "Segure por 1 s: traz o Console Mode da bandeja ou de trás de outras janelas. Numa sessão, encerra e volta à Home.": "Удерживайте 1 с: возвращает Console Mode из трея или из-под других окон. Во время сеанса завершает его и возвращает на главный экран.",
+   "Segure ☰ (Menu/Options) para abrir o menu da sessão por cima do jogo: janelas, tela e som, volume, FPS e encerrar a sessão.": "Удерживайте ☰ (Menu/Options), чтобы открыть меню сеанса поверх игры: окна, экран и звук, громкость, FPS и завершение сеанса.",
+   "Selecionar": "Выбрать",
+   "Sem limite": "Без ограничения",
+diff --git a/crates/cm-app/src/engine.rs b/crates/cm-app/src/engine.rs
+index f4b63d3..08b254a 100644
+--- a/crates/cm-app/src/engine.rs
++++ b/crates/cm-app/src/engine.rs
+@@ -382,7 +382,7 @@ fn run(plan: Plan, mut desk: Box<dyn Desk>, journal_path: PathBuf, tx: fmpsc::Un
+     let handoff_deadline = Instant::now() + Duration::from_secs(15);
+     let mut focus_launcher = plan.use_fse && !desk.simulated() && plan.steam_game.is_none();
+     let reason = loop {
+-        match rx.recv_timeout(Duration::from_millis(if watch.appeared { 2000 } else { 1500 })) {
++        match rx.recv_timeout(Duration::from_millis(if watch.gone_since.is_some() { 400 } else if watch.appeared { 1000 } else { 1500 })) {
+             Ok(Command::Stop) => break t("Sessão encerrada").to_string(),
+             Ok(Command::SetFps(fps)) => side.set_fps_live(fps, &mut journal, &journal_path),
+             Ok(Command::SetVrr(on)) => { let state = video::vrr_from_menu(desk.as_mut(), &mut journal, &journal_path, on); send(Event::Vrr(state)); }
+diff --git a/crates/cm-app/src/pad_shortcuts.rs b/crates/cm-app/src/pad_shortcuts.rs
+index 9710b62..326b5e6 100644
+--- a/crates/cm-app/src/pad_shortcuts.rs
++++ b/crates/cm-app/src/pad_shortcuts.rs
+@@ -223,8 +223,17 @@ pub fn attach(console: Entity<Console>, shared: Shared, cx: &mut App) {
+ pub fn on_event(c: &Entity<Console>, window: Option<AnyWindowHandle>, shared: &Shared, ev: &Input, cx: &mut AsyncApp) {
+     match ev {
+         Input::Shortcut(Slot::Home) => {
++            // In a session: it ends, and the Home comes back (the app the session opened stays open)
++            if shared.get().in_session {
++                crate::startup_log("Controle: atalho Home (encerrar a sessão e voltar à Home)");
++                c.update(cx, |con, cx| {
++                    if let Some(run) = &con.running { let _ = run.commands.send(crate::engine::Command::Stop); }
++                    if !matches!(con.view, crate::home::View::Home) { con.close_overlay(cx); }
++                });
++                return;
++            }
+             // Already in front: nothing to do. Otherwise out of the tray, or from behind the other windows.
+-            if shared.get().in_session || pad_win::app_is_foreground() { return; }
++            if pad_win::app_is_foreground() { return; }
+             crate::startup_log("Controle: atalho Home (mostrar o app)");
+             show(c, window, cx);
+         }
+@@ -522,7 +531,7 @@ impl Pads {
+             };
+             let hold = if default_menu && mask == shortcuts::START { crate::input::HOLD } else { slot.hold(mask) };
+             let enabled = match slot {
+-                Slot::Home => !s.in_session,
++                Slot::Home => true,
+                 Slot::Exit => s.in_session,
+                 Slot::Menu | Slot::TaskView => true,
+             };
+diff --git a/crates/cm-app/src/settings.rs b/crates/cm-app/src/settings.rs
+index 521e2a1..d9253e3 100644
+--- a/crates/cm-app/src/settings.rs
++++ b/crates/cm-app/src/settings.rs
+@@ -129,7 +129,7 @@ pub fn system() -> Vec<Category> {
+         ]},
+         Category { icon: glyph::GAMEPAD, title: "Atalhos", desc: "Combinações que funcionam mesmo com o Console Mode na bandeja.", sections: vec![
+             Section { title: "Atalhos do controle", rows: vec![
+-                r(pads::HOME_ROW, "Segure por 1 s, com o Console Mode na bandeja ou atrás de outras janelas.", Value::Choice(pads::choices(Slot::Home), 0)),
++                r(pads::HOME_ROW, "Segure por 1 s: traz o Console Mode da bandeja ou de trás de outras janelas. Numa sessão, encerra e volta à Home.", Value::Choice(pads::choices(Slot::Home), 0)),
+                 r(pads::MENU_ROW, "Em uma sessão, abre o menu por cima do jogo. Sem combinação, segure ☰.", Value::Choice(pads::choices(Slot::Menu), 0)),
+                 r(pads::EXIT_ROW, "Em uma sessão, segure por 1 s para devolver as telas e voltar ao PC.", Value::Choice(pads::choices(Slot::Exit), 0)),
+                 r(pads::TASK_VIEW_ROW, "Abre a Visão de tarefas do Windows, também durante um jogo.", Value::Choice(pads::choices(Slot::TaskView), 0)),
+diff --git a/crates/cm-core/src/session.rs b/crates/cm-core/src/session.rs
+index 3df2f84..abffe48 100644
+--- a/crates/cm-core/src/session.rs
++++ b/crates/cm-core/src/session.rs
+@@ -47,8 +47,9 @@ pub fn big_picture_exit(appeared: bool, absent_polls: u32) -> bool { appeared &&
+ 
+ // ───────────── Custom apps ─────────────
+ 
+-/// How long the watched process may be gone before the session ends (restarts, hand-offs).
+-pub const CUSTOM_EXIT_GRACE: Duration = Duration::from_secs(8);
++/// How long the watched process may be gone before the session ends (restarts, hand-offs): short,
++/// since the controller only drives the Home again once the session is over.
++pub const CUSTOM_EXIT_GRACE: Duration = Duration::from_secs(2);
+ /// After this long without the process ever showing up, the session stays until ended by hand.
+ pub const CUSTOM_APPEAR_TIMEOUT: Duration = Duration::from_secs(90);
+ 
+@@ -222,7 +223,7 @@ mod tests {
+         assert_eq!(watched_process(r"C:\x\launcher.exe", ""), "launcher");
+         assert_eq!(watched_process(r"C:\x\launcher.exe", "Game.exe"), "game");
+         assert!(!custom_exit(false, false, Some(Duration::from_secs(99))), "never appeared");
+-        assert!(!custom_exit(true, false, Some(Duration::from_secs(3))));
++        assert!(!custom_exit(true, false, Some(Duration::from_millis(1500))));
+         assert!(custom_exit(true, false, Some(CUSTOM_EXIT_GRACE)));
+     }
+ 
+-- 
+2.56.0.windows.4
+

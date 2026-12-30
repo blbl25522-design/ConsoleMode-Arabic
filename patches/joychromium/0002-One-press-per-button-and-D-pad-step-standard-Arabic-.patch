@@ -1,0 +1,97 @@
+From af23fa47004148f0067481fb988c9f9404546b84 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Wed, 30 Dec 2026 08:01:00 +0300
+Subject: [PATCH 2/2] One press per button and D-pad step; standard Arabic
+ keyboard layout
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ dist/renderer/shell.js | 31 +++++++++++++++++++++++++------
+ 1 file changed, 25 insertions(+), 6 deletions(-)
+
+diff --git a/dist/renderer/shell.js b/dist/renderer/shell.js
+index 64c90ec..65eb5f0 100644
+--- a/dist/renderer/shell.js
++++ b/dist/renderer/shell.js
+@@ -1294,8 +1294,10 @@ function buttonGlyphs(family) {
+ var NEXT_LAYER = { arabic: "letters", letters: "symbols", symbols: "accents", accents: "arabic" };
+ var LAYER_LABEL = { arabic: "abc", letters: "&123", symbols: "\xE1\xE7", accents: "\u0623\u0628\u062C" };
+ var LAYER_NAME = { arabic: "input.letters", letters: "input.symbols", symbols: "input.accents", accents: "input.arabic" };
++var ARABIC_GRID = [["ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"], ["ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط", "ذ"], ["SHIFT", "ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ", "SUBMIT"], [null, "أ", "إ", "آ", "لأ", "،", "؟", ".", "-", ":", "!", null]];
++var ARABIC_SHIFT = {"ا": "أ", "غ": "إ", "ى": "آ", "ل": "لأ", "ف": "لإ", "لا": "لآ", "ت": "ـ"};
+ var ROWS = {
+-  arabic: [["ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر"], ["ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف"], ["ق", "ك", "ل", "م", "ن", "ه", "و", "ي", "ة", "ى"], ["ء", "أ", "إ", "آ", "ؤ", "ئ", "،", "؟", ".", "-"]],
++  arabic: [],
+   letters: [[..."qwertyuiop"], [..."asdfghjkl", "-"], [..."zxcvbnm", ",", ".", "?"]],
+   symbols: [
+     ["!", "@", "#", "$", "%", "&", "*", "(", ")", "_"],
+@@ -1415,13 +1417,19 @@ function Keyboard({ state, onInset, open }) {
+         ]
+       }
+     )) }),
+-    /* @__PURE__ */ a3("div", { class: "keys", dir: layer === "arabic" ? "rtl" : "ltr", children: [
++    /* @__PURE__ */ a3("div", { class: "keys", dir: "ltr", children: [
+       /* @__PURE__ */ a3(Key, { col: 1, pad: "layer", glyph: glyphs.layer, label: tr(LAYER_NAME[layer]), onPress: () => setLayer(NEXT_LAYER[layer]), children: LAYER_LABEL[layer] }),
+       [..."1234567890"].map((digit) => /* @__PURE__ */ a3(Key, { onPress: () => type(digit), children: digit })),
+       /* @__PURE__ */ a3(Key, { pad: "delete", glyph: glyphs.reload, label: tr("input.delete"), onPress: backspace, children: "\u232B" }),
+-      ROWS[layer].map((keys, row) => /* @__PURE__ */ a3($, { children: [
++      layer === "arabic" ? ARABIC_GRID.map((cells) => /* @__PURE__ */ a3($, { children: cells.map((cell) => {
++        if (cell === null) return /* @__PURE__ */ a3("span", { class: "key-gap", "aria-hidden": "true" });
++        if (cell === "SHIFT") return /* @__PURE__ */ a3(Key, { col: 1, pad: "shift", glyph: glyphs.shift, label: tr("input.shift"), on: shift, onPress: () => setShift(!shift), children: "\u21E7" });
++        if (cell === "SUBMIT") return /* @__PURE__ */ a3(Key, { pad: "submit", glyph: glyphs.menu, label: tr("input.ok"), primary: true, onPress: submit, children: "\u2192" });
++        const shown = shift ? ARABIC_SHIFT[cell] ?? cell : cell;
++        return /* @__PURE__ */ a3(Key, { start: cell === "\u0627", onPress: () => type(shown), children: shown });
++      }) })) : ROWS[layer].map((keys, row) => /* @__PURE__ */ a3($, { children: [
+         row === 2 ? /* @__PURE__ */ a3(Key, { col: 1, pad: "shift", glyph: glyphs.shift, label: tr("input.shift"), on: shift, onPress: () => setShift(!shift), children: "\u21E7" }) : /* @__PURE__ */ a3("span", { class: "key-gap", "aria-hidden": "true" }),
+-        keys.map((key) => /* @__PURE__ */ a3(Key, { start: key === "q" || key === "\u0627", onPress: () => type(letter(key)), children: letter(key) })),
++        keys.map((key) => /* @__PURE__ */ a3(Key, { start: key === "q", onPress: () => type(letter(key)), children: letter(key) })),
+         row === 2 ? /* @__PURE__ */ a3(Key, { pad: "submit", glyph: glyphs.menu, label: tr("input.ok"), primary: true, onPress: submit, children: "\u2192" }) : /* @__PURE__ */ a3("span", { class: "key-gap", "aria-hidden": "true" })
+       ] })),
+       /* @__PURE__ */ a3("span", { class: "key-gap", "aria-hidden": "true" }),
+@@ -1713,6 +1721,9 @@ function useGamepad(state, overlay, setOverlay) {
+   const focusDriven = _2(false);
+   const pendingClick = _2(void 0);
+   const lastTick = _2(0);
++  const lastPressAt = _2(0);
++  const heldDirection = _2(null);
++  const directionRepeating = _2(false);
+   const stateRef = _2(state);
+   stateRef.current = state;
+   const overlayRef = _2(overlay);
+@@ -1749,8 +1760,10 @@ function useGamepad(state, overlay, setOverlay) {
+       trackActivePad(pad);
+       if (padIndex !== active2.current) {
+         active2.current = padIndex;
++        const echo = now - Math.max(lastPressAt.current, lastDirection.current) < 250;
+         pressed.current.clear();
+-        lastDirection.current = 0;
++        if (echo && pad) pad.buttons.forEach((b, i3) => { if (b.pressed) pressed.current.add(i3); });
++        else { lastDirection.current = 0; heldDirection.current = null; }
+       }
+       const down = (i3) => pad?.buttons[i3]?.pressed ?? false;
+       const justPressed = (i3) => {
+@@ -1758,6 +1771,7 @@ function useGamepad(state, overlay, setOverlay) {
+         const was = pressed.current.has(i3);
+         if (is) pressed.current.add(i3);
+         else pressed.current.delete(i3);
++        if (is && !was) lastPressAt.current = now;
+         return is && !was;
+       };
+       if (!pad) {
+@@ -1847,7 +1861,12 @@ function useGamepad(state, overlay, setOverlay) {
+         if (notches !== 0 || sideways !== 0) bridge().controller({ type: "scroll", notches, sideways });
+       }
+       const direction = directionOf(dpad, 0, 0);
+-      if (direction && now - lastDirection.current >= 180) {
++      if (!direction) heldDirection.current = null;
++      const freshDirection = direction && direction !== heldDirection.current && now - lastDirection.current >= 60;
++      const repeatDirection = direction && direction === heldDirection.current && now - lastDirection.current >= (directionRepeating.current ? 140 : 420);
++      if (freshDirection || repeatDirection) {
++        directionRepeating.current = !freshDirection;
++        heldDirection.current = direction;
+         lastDirection.current = now;
+         pointing.current = false;
+         focusDriven.current = true;
+-- 
+2.56.0.windows.4
+

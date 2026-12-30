@@ -1,0 +1,61 @@
+name: Console Mode 2 Beta Build
+
+on:
+  push:
+    branches: [v2-config]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/v2-config'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check out Alpha 2 for the upgrade test
+        uses: actions/checkout@v7
+        with:
+          ref: 82b62e2d6fca86c91cd5e1b9c9ac24b6c226027b
+          path: archived-alpha2
+          persist-credentials: false
+
+      - name: Set up Rust
+        run: rustup default stable-x86_64-pc-windows-msvc
+
+      - name: Build installer
+        shell: powershell
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path -LiteralPath $iscc) -and -not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+              choco install innosetup --yes --no-progress
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          # Alpha releases are drafts. Rebuild the pinned source without exposing archived assets.
+          $env:CARGO_TARGET_DIR = Join-Path $env:GITHUB_WORKSPACE 'target'
+          .\archived-alpha2\build\Publish-ConsoleMode2.ps1 -Target Installer
+          .\build\Publish-ConsoleMode2.ps1 -Target Installer
+
+      - name: Test Rust workspace
+        run: cargo test --workspace --release --locked
+
+      - name: Verify upgrades from Alpha 2 and stable 1.7.1
+        shell: powershell
+        run: .\build\Test-ConsoleMode2Installer.ps1
+
+      - name: Save tested installer and checksum
+        # On the public repository, binaries are distributed manually via a release draft.
+        if: github.event.repository.private == true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ConsoleMode2Alpha-Windows-x64-${{ github.sha }}
+          path: |
+            dist/v2/ConsoleMode-Setup-x64.exe
+            dist/v2/ConsoleMode-Setup-x64.exe.sha256
+            dist/v2/ConsoleMode2Alpha-Setup-x64.exe
+            dist/v2/ConsoleMode2Alpha-Setup-x64.exe.sha256
+          if-no-files-found: error

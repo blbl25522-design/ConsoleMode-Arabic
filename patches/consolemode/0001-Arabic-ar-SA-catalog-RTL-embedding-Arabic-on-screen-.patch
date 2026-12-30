@@ -1,0 +1,998 @@
+From d4e4d88c17501a4d3788bb58ce76177eeabb60fa Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Wed, 30 Dec 2026 06:47:10 +0300
+Subject: [PATCH 1/5] Arabic: ar-SA catalog, RTL embedding, Arabic on-screen
+ keyboard page; GPUI from local checkout
+
+---
+ Cargo.lock                       |  20 +-
+ Cargo.toml                       |  24 +-
+ crates/cm-app/locales/ar-SA.json | 469 +++++++++++++++++++++++++++++++
+ crates/cm-app/src/custom_apps.rs |  48 +++-
+ crates/cm-app/src/i18n.rs        |  79 +++++-
+ 5 files changed, 595 insertions(+), 45 deletions(-)
+ create mode 100644 crates/cm-app/locales/ar-SA.json
+
+diff --git a/Cargo.lock b/Cargo.lock
+index 36af3f7..d74084c 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -746,7 +746,6 @@ dependencies = [
+ [[package]]
+ name = "collections"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "gpui_util",
+  "indexmap",
+@@ -1053,7 +1052,6 @@ dependencies = [
+ [[package]]
+ name = "derive_refineable"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+@@ -1693,7 +1691,6 @@ dependencies = [
+ [[package]]
+ name = "gpui"
+ version = "0.2.2"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "accesskit",
+  "anyhow",
+@@ -1747,6 +1744,7 @@ dependencies = [
+  "thiserror 2.0.21",
+  "tiny-skia-path",
+  "ttf-parser",
++ "unicode-bidi",
+  "unicode-segmentation",
+  "url",
+  "usvg",
+@@ -1759,7 +1757,6 @@ dependencies = [
+ [[package]]
+ name = "gpui_apple"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "anyhow",
+  "async-task",
+@@ -1798,7 +1795,6 @@ dependencies = [
+ [[package]]
+ name = "gpui_ios"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "anyhow",
+  "block2 0.6.2",
+@@ -1819,7 +1815,6 @@ dependencies = [
+ [[package]]
+ name = "gpui_linux"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "accesskit",
+  "anyhow",
+@@ -1846,7 +1841,6 @@ dependencies = [
+ [[package]]
+ name = "gpui_macos"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "accesskit",
+  "accesskit_macos",
+@@ -1887,7 +1881,6 @@ dependencies = [
+ [[package]]
+ name = "gpui_macros"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "heck 0.5.0",
+  "proc-macro2",
+@@ -1898,7 +1891,6 @@ dependencies = [
+ [[package]]
+ name = "gpui_platform"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "anyhow",
+  "console_error_panic_hook",
+@@ -1913,7 +1905,6 @@ dependencies = [
+ [[package]]
+ name = "gpui_shared_string"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "schemars",
+  "serde",
+@@ -1923,7 +1914,6 @@ dependencies = [
+ [[package]]
+ name = "gpui_util"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "anyhow",
+  "log",
+@@ -1933,7 +1923,6 @@ dependencies = [
+ [[package]]
+ name = "gpui_web"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "anyhow",
+  "async-channel",
+@@ -1962,7 +1951,6 @@ dependencies = [
+ [[package]]
+ name = "gpui_wgpu"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "anyhow",
+  "bytemuck",
+@@ -2142,7 +2130,6 @@ dependencies = [
+ [[package]]
+ name = "http_client"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "anyhow",
+  "bytes",
+@@ -4035,7 +4022,6 @@ dependencies = [
+ [[package]]
+ name = "refineable"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "derive_refineable",
+ ]
+@@ -4226,7 +4212,6 @@ dependencies = [
+ [[package]]
+ name = "scheduler"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "async-task",
+  "backtrace",
+@@ -4728,7 +4713,6 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
+ [[package]]
+ name = "sum_tree"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "heapless",
+  "rayon",
+@@ -6636,7 +6620,6 @@ dependencies = [
+ [[package]]
+ name = "ztracing"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ dependencies = [
+  "tracing",
+  "ztracing_macro",
+@@ -6645,7 +6628,6 @@ dependencies = [
+ [[package]]
+ name = "ztracing_macro"
+ version = "0.1.0"
+-source = "git+https://github.com/zed-industries/zed?rev=917559da35dd4d626205da705b071c800c9c2553#917559da35dd4d626205da705b071c800c9c2553"
+ 
+ [[package]]
+ name = "zune-core"
+diff --git a/Cargo.toml b/Cargo.toml
+index 113bc05..91eb823 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -31,6 +31,26 @@ opt-level = 1
+ [profile.dev.package."*"]
+ opt-level = 3
+ 
+-# GPUI's Windows platform with on-demand redraws (vendor/gpui_windows/CHANGES-CONSOLE-MODE.md)
++# Arabic build: all of GPUI from a local checkout of the same commit (917559da). Its
++# crates/gpui_windows holds vendor/gpui_windows (on-demand redraws) plus the right-to-left
++# glyph order fix, and crates/gpui/src/text_system/line.rs paints right-to-left text.
+ [patch."https://github.com/zed-industries/zed"]
+-gpui_windows = { path = "vendor/gpui_windows" }
++collections = { path = "C:/cmbuild/zed/crates/collections" }
++derive_refineable = { path = "C:/cmbuild/zed/crates/refineable/derive_refineable" }
++gpui = { path = "C:/cmbuild/zed/crates/gpui" }
++gpui_apple = { path = "C:/cmbuild/zed/crates/gpui_apple" }
++gpui_ios = { path = "C:/cmbuild/zed/crates/gpui_ios" }
++gpui_linux = { path = "C:/cmbuild/zed/crates/gpui_linux" }
++gpui_macos = { path = "C:/cmbuild/zed/crates/gpui_macos" }
++gpui_macros = { path = "C:/cmbuild/zed/crates/gpui_macros" }
++gpui_platform = { path = "C:/cmbuild/zed/crates/gpui_platform" }
++gpui_shared_string = { path = "C:/cmbuild/zed/crates/gpui_shared_string" }
++gpui_util = { path = "C:/cmbuild/zed/crates/gpui_util" }
++gpui_web = { path = "C:/cmbuild/zed/crates/gpui_web" }
++gpui_wgpu = { path = "C:/cmbuild/zed/crates/gpui_wgpu" }
++http_client = { path = "C:/cmbuild/zed/crates/http_client" }
++refineable = { path = "C:/cmbuild/zed/crates/refineable" }
++scheduler = { path = "C:/cmbuild/zed/crates/scheduler" }
++sum_tree = { path = "C:/cmbuild/zed/crates/sum_tree" }
++ztracing = { path = "C:/cmbuild/zed/crates/ztracing" }
++ztracing_macro = { path = "C:/cmbuild/zed/crates/ztracing_macro" }
+diff --git a/crates/cm-app/locales/ar-SA.json b/crates/cm-app/locales/ar-SA.json
+new file mode 100644
+index 0000000..cc823f8
+--- /dev/null
++++ b/crates/cm-app/locales/ar-SA.json
+@@ -0,0 +1,469 @@
++{
++  "Detectar a tela de jogo salva": "اكتشاف شاشة اللعب المحفوظة",
++  "Tela salva": "الشاشة المحفوظة",
++  "Automação": "الأتمتة",
++  "Ao iniciar a sessão": "عند بدء الجلسة",
++  "Após restaurar o PC": "بعد استعادة سطح المكتب",
++  "Espera pela tela (segundos)": "مهلة انتظار الشاشة (بالثواني)",
++  "O prazo inclui detectar a tela e tentar aplicar a resolução e a frequência escolhidas.": "تشمل هذه المهلة اكتشاف الشاشة ومحاولة تطبيق الدقة ومعدل التحديث المختارين.",
++  "O Windows não aplicou o modo de vídeo em {0} s.": "لم يتمكن Windows من تطبيق وضع العرض خلال {0} ث.",
++  "Confira as telas do PC. O Windows não confirmou a restauração. O backup foi preservado.": "تحقق من شاشاتك. لم يؤكد Windows الاستعادة. تم الاحتفاظ بالنسخة الاحتياطية.",
++  "Envia a Steam para a bandeja ou fecha o Playnite se a sessão o abriu.": "يرسل Steam إلى علبة النظام أو يغلق Playnite إن كانت الجلسة قد فتحته.",
++  "Testar ação de início": "اختبار إجراء البدء",
++  "Testar ação de saída": "اختبار إجراء الخروج",
++  "Cole a URL do webhook (POST) ou o caminho completo de um arquivo confiável (.cmd, .bat, .ps1 ou .exe). Deixe vazio para desativar.": "الصق رابط webhook (POST) أو المسار الكامل لملف موثوق (.cmd أو .bat أو .ps1 أو .exe). اتركه فارغا للتعطيل.",
++  "Executa a ação agora, sem trocar as telas nem abrir uma sessão.": "ينفذ الإجراء الآن دون تبديل الشاشات أو بدء جلسة.",
++  "Configurada": "تم الإعداد",
++  "Use uma URL HTTP ou HTTPS ou o caminho completo de um arquivo compatível.": "أدخل رابط HTTP أو HTTPS أو المسار الكامل لملف مدعوم.",
++  "Não foi possível acessar a ação nesta conta do Windows. Configure de novo.": "لا يستطيع حساب Windows هذا الوصول إلى الإجراء. أعد إعداده.",
++  "O webhook falhou. Confira a URL, a rede e a resposta do servidor.": "فشل webhook. تحقق من الرابط والشبكة واستجابة الخادم.",
++  "O script excedeu o limite de 10 segundos.": "تجاوز السكربت حد 10 ثوان.",
++  "A ação falhou. Confira o arquivo, as permissões e o código de saída.": "فشل الإجراء. تحقق من الملف والأذونات ورمز الخروج.",
++  "Configure a ação antes de testar.": "قم بإعداد الإجراء قبل الاختبار.",
++  "Ação executada com sucesso.": "تم تنفيذ الإجراء بنجاح.",
++  "Não foi possível salvar a ação.": "تعذر حفظ الإجراء.",
++  "O Windows não detectou a tela de jogo em {0} s.": "لم يكتشف Windows شاشة اللعب خلال {0} ث.",
++  "Aguardando a tela de jogo · {0} s": "في انتظار شاشة اللعب · {0} ث",
++  " · inativa": " · غير نشطة",
++  "Boas-vindas ao Console Mode 2.0 Beta!": "مرحبا بك في Console Mode 2.0 Beta!",
++  "Recriamos o app em Rust com uma nova interface para controle. No Início, você pode mostrar jogos recentes da Steam. Em Sessão, escolha tela, HDR e áudio. Durante o jogo, segure Menu ou Options para ajustar o volume, trocar de janela ou fechá-la. Obrigado por testar a beta!": "أعدنا بناء التطبيق بلغة Rust بواجهة جديدة مناسبة ليد التحكم. يمكن للرئيسية الآن عرض ألعاب Steam الأخيرة. اختر الشاشة وHDR والصوت من الجلسة. أثناء اللعب، اضغط مطولا على Menu أو Options لضبط مستوى الصوت أو التبديل بين النوافذ أو إغلاق إحداها. شكرا لتجربة النسخة التجريبية!",
++  "Não foi possível abrir as licenças.": "تعذر فتح التراخيص.",
++  "FSE pronta para jogar": "FSE جاهزة للعب",
++  "FSE indisponível no Windows agora": "FSE غير متاحة في Windows حاليا",
++  "Não foi possível verificar a Home do Windows": "تعذر التحقق من Home في Windows",
++  "Console Mode ainda não registrado como Home": "لم يتم تسجيل Console Mode كـ Home بعد",
++  "Console Mode ainda não selecionado como Home": "لم يتم اختيار Console Mode كـ Home بعد",
++  "Verificando FSE…": "جار التحقق من FSE…",
++  "Jogar com FSE": "العب مع FSE",
++  "Configurar Home": "إعداد Home",
++  "Jogar sem FSE": "العب بدون FSE",
++  "Reabra o Console Mode para concluir a restauração da sessão": "أعد فتح Console Mode لإكمال استعادة الجلسة",
++  "O Windows não manteve a Home escolhida. A FSE continua usando a Home definida pelo sistema.": "لم يحتفظ Windows بـ Home المختارة. ما زالت FSE تستخدم Home الخاصة بالنظام.",
++  "Console Mode selecionado como Home.": "تم اختيار Console Mode كـ Home.",
++  "Home anterior restaurada.": "تمت استعادة Home السابقة.",
++  "Registre e selecione o Console Mode como Home em Sistema › Inicialização antes de usar FSE": "سجل Console Mode واختره كـ Home من النظام ← بدء التشغيل قبل استخدام FSE",
++  "Abrir pela Home do Windows": "فتح من Home في Windows",
++  "Tour do aplicativo": "جولة في التطبيق",
++  "Boas-vindas": "الترحيب",
++  "Jogados recentemente": "لعبت مؤخرا",
++  "Biblioteca Steam": "مكتبة Steam",
++  "Jogos recentes": "الألعاب الأخيرة",
++  "Nenhum jogo recente para mostrar": "لا توجد ألعاب حديثة لعرضها",
++  "Os jogos da Steam aparecem aqui quando há histórico disponível.": "تظهر ألعاب Steam هنا عند توفر سجل اللعب.",
++  "Ative os jogos da Steam em Sistema → Aparência para ver o histórico aqui.": "فعل ألعاب Steam من النظام ← المظهر لرؤية سجل اللعب هنا.",
++  "Ajustar em Sessão": "اضبط من الجلسة",
++  "Testar controle": "اختبار يد التحكم",
++  "Abre o teste de controle do Windows.": "يفتح اختبار يد التحكم في Windows.",
++  "Não foi possível abrir o teste de controle do Windows": "تعذر فتح اختبار يد التحكم في Windows",
++  "Explorar Boas-vindas": "استكشف الترحيب",
++  "Jogado {0}": "لعبت {0}",
++  "Configurar sessão": "إعداد الجلسة",
++  "Fundo de boas-vindas": "خلفية الترحيب",
++  "Animar fundo de boas-vindas": "تحريك خلفية الترحيب",
++  "Aurora verde": "شفق أخضر",
++  "Meia-noite": "منتصف الليل",
++  "Usar FSE": "استخدام FSE",
++  "Não foi possível iniciar a sessão com FSE": "تعذر بدء الجلسة مع FSE",
++  "Volta para a área de trabalho do Windows.": "يعود إلى سطح مكتب Windows.",
++  "Experiência de tela inteira para jogos": "تجربة الألعاب بملء الشاشة",
++  "Entrar ao abrir o Console Mode": "الدخول عند فتح Console Mode",
++  "Verificar disponibilidade": "التحقق من التوفر",
++  "Entrar na experiência": "دخول تجربة ملء الشاشة",
++  "Sair da experiência": "الخروج من تجربة ملء الشاشة",
++  "Registrar o Console Mode como opção de Home": "تسجيل Console Mode كخيار Home",
++  "Remover o registro da Home": "إلغاء تسجيل Home",
++  "Abrir os Ajustes do modo Xbox": "فتح إعدادات وضع Xbox",
++  "Escolha outra Home nos Ajustes do modo Xbox.": "اختر Home أخرى من إعدادات وضع Xbox.",
++  "Em andamento…": "قيد التنفيذ…",
++  "Consulte o estado após mudar os Ajustes do Windows.": "تحقق من الحالة بعد تغيير إعدادات Windows.",
++  "A disponibilidade depende da versão do Windows e da liberação do recurso neste PC.": "يعتمد التوفر على إصدار Windows وعلى وصول الميزة إلى هذا الكمبيوتر.",
++  "Home selecionada. Escolha outra Home no Windows antes de remover o registro.": "Home مختارة. اختر Home أخرى في Windows قبل إلغاء التسجيل.",
++  "Registrada. Selecione o Console Mode como Home abaixo ou nos Ajustes do modo Xbox.": "تم التسجيل. اختر Console Mode كـ Home أدناه أو من إعدادات وضع Xbox.",
++  "Home registrada. Selecione o Console Mode como Home nesta página ou nos Ajustes do modo Xbox.": "تم تسجيل Home. اختر Console Mode كـ Home من هذه الصفحة أو من إعدادات وضع Xbox.",
++  "Home selecionada. Restaure a Home anterior antes de remover o registro.": "Home مختارة. استعد Home السابقة قبل إلغاء التسجيل.",
++  "Selecionar o Console Mode como Home": "اختيار Console Mode كـ Home",
++  "Restaurar a Home anterior": "استعادة Home السابقة",
++  "Devolve ao Windows a seleção de Home que estava salva antes.": "يعيد اختيار Home الذي كان Windows قد حفظه سابقا.",
++  "Define o Console Mode como a Home do modo Xbox para este usuário do Windows.": "يعين Console Mode كـ Home لوضع Xbox لمستخدم Windows هذا.",
++  "A instalação atual não inclui os arquivos de registro da Home.": "التثبيت الحالي لا يتضمن ملفات تسجيل Home.",
++  "O registro exige o Modo de Desenvolvedor do Windows.": "يتطلب التسجيل تفعيل وضع المطور في Windows.",
++  "O Console Mode aparece como opção de Home se o Windows oferecer o seletor.": "يظهر Console Mode كخيار Home إذا وفر Windows أداة الاختيار.",
++  "Ao abrir a janela normalmente, mostra o Console Mode no modo Xbox.": "عند فتح النافذة بشكل عادي، يعرض Console Mode في وضع Xbox.",
++  "Mostra o Console Mode no modo Xbox. O Windows pode pedir confirmação.": "يعرض Console Mode في وضع Xbox. قد يطلب Windows التأكيد.",
++  "Nesta página, você pode escolher a Home padrão se o Windows disponibilizar o seletor.": "في هذه الصفحة يمكنك اختيار Home الافتراضية إذا وفر Windows أداة الاختيار.",
++  "Não foi possível abrir os Ajustes do Windows.": "تعذر فتح إعدادات Windows.",
++  "Não foi possível fazer a alteração. Consulte o log do Console Mode.": "تعذر تطبيق التغيير. راجع سجل Console Mode.",
++  " · desligada": " · مطفأة",
++  "A TV em {0} não respondeu. Confira o IP, se a TV está na mesma rede e se a depuração está ativada.": "لم يستجب التلفاز على {0}. تحقق من عنوان IP وأن التلفاز على نفس الشبكة وأن تصحيح الأخطاء مفعل.",
++  "A TV não autorizou este PC. Toque em Testar de novo e escolha \"Sempre permitir\" + \"Permitir\" na TV.": "لم يسمح التلفاز لهذا الكمبيوتر. اضغط اختبار مرة أخرى واختر \"السماح دائما\" + \"سماح\" على التلفاز.",
++  "A TV não concluiu a resposta em 90 segundos. Tente novamente.": "لم يكمل التلفاز الاستجابة خلال 90 ثانية. حاول مرة أخرى.",
++  "A TV respondeu: ela deve estar ligada na entrada do PC.": "استجاب التلفاز: يجب أن يكون الآن يعمل على مدخل الكمبيوتر.",
++  "A TV só aceita \"Depuração sem fio\" (com pareamento por código). Ative \"Depuração USB\" / \"Depuração pela rede\" nas Opções do desenvolvedor.": "التلفاز يقبل فقط \"تصحيح الأخطاء اللاسلكي\" (بالاقتران عبر رمز). فعل \"تصحيح أخطاء USB\" / \"تصحيح الأخطاء عبر الشبكة\" في خيارات المطور.",
++  "A aba Sistema reúne o resto: controles e atalhos, sons, aparência, inicialização, atualizações e idioma.": "تجمع علامة تبويب النظام كل ما تبقى: التحكم والاختصارات والأصوات والمظهر وبدء التشغيل والتحديثات واللغة.",
++  "A atualização não pôde ser baixada ou não passou na verificação. Nada foi instalado.": "تعذر تنزيل التحديث أو فشل في التحقق. لم يتم تثبيت أي شيء.",
++  "A do Console Mode é a oficial e, de vez em quando, o app abre de surpresa com uma inspirada em um console. Escolher um estilo aqui fixa esse estilo e acaba com as surpresas.": "افتتاحية Console Mode هي الرسمية، ومن حين لآخر يفتح التطبيق بافتتاحية مستوحاة من جهاز ألعاب كمفاجأة. اختيار نمط هنا يثبته وينهي المفاجآت.",
++  "A experiência de tela cheia do Xbox no Windows.": "تجربة Xbox بملء الشاشة على Windows.",
++  "A tela de jogo e a resolução. Durante uma sessão, HDR e VRR ligam e desligam aqui; fora dela, como agora, só mostra como está.": "شاشة اللعب ودقتها. أثناء الجلسة يتم تشغيل HDR وVRR وإيقافهما من هنا؛ وخارجها، كما الآن، تعرض الحالة فقط.",
++  "A tela de jogo e a resolução. ↑ e ↓ escolhem HDR ou VRR e A liga ou desliga na hora; ao encerrar a sessão, tudo volta ao que era antes.": "شاشة اللعب ودقتها. ↑ و↓ لاختيار HDR أو VRR، وA يشغله أو يوقفه فورا؛ وعند انتهاء الجلسة يعود كل شيء كما كان.",
++  "A tela de jogo não foi confirmada; tudo voltou como estava": "لم يتم تأكيد شاشة اللعب؛ عاد كل شيء كما كان",
++  "A tela de jogo não ligou: {0}": "لم تعمل شاشة اللعب: {0}",
++  "A versão {0} está disponível. Em Sistema › Atualizações, escolha “{1}”.": "الإصدار {0} متاح. من النظام ← التحديثات، اختر \"{1}\".",
++  "Abertura": "الافتتاحية",
++  "Abre a Steam em tela cheia. Ao fechar, suas telas voltam sozinhas.": "يفتح Steam بملء الشاشة. عند إغلاقه تعود شاشاتك تلقائيا.",
++  "Abre a Visão de tarefas do Windows por cima do jogo, para trocar de janela. Com um controle PlayStation, o direcional e o analógico escolhem a janela, A abre e B fecha.": "يفتح عرض المهام في Windows فوق اللعبة للتبديل بين النوافذ. مع يد تحكم PlayStation، يختار زر الاتجاهات والعصا النافذة، وA يفتحها وB يغلق.",
++  "Abre a Visão de tarefas do Windows, também durante um jogo.": "يفتح عرض المهام في Windows، حتى أثناء اللعب.",
++  "Abre o ControlFS, um explorador de arquivos feito para o controle, em tela cheia. Logo abaixo, o JoyChromium faz o mesmo com um navegador para a TV: abre por cima do jogo e, ao encerrar a sessão, fica aberto em janela. Se um deles ainda não estiver instalado, o primeiro A baixa e instala.": "يفتح ControlFS، مستكشف ملفات مصمم ليد التحكم، بملء الشاشة. وتحته يفعل JoyChromium الشيء نفسه مع متصفح للتلفاز: يفتح فوق اللعبة، وعند انتهاء الجلسة يبقى مفتوحا كنافذة. إذا لم يكن أحدهما مثبتا بعد، فإن أول ضغطة على A تنزله وتثبته.",
++  "Abre o Playnite em tela cheia. Ao fechar, suas telas voltam sozinhas.": "يفتح Playnite بملء الشاشة. عند إغلاقه تعود شاشاتك تلقائيا.",
++  "Abre pelo": "يفتح عبر",
++  "Abre seu aplicativo. Ao fechar, suas telas voltam sozinhas.": "يفتح تطبيقك. عند إغلاقه تعود شاشاتك تلقائيا.",
++  "Abrindo {0}": "جار فتح {0}",
++  "Abrindo {0} pelo Steam Big Picture": "جار فتح {0} عبر Steam Big Picture",
++  "Abrir": "فتح",
++  "Abrir a pasta de registros": "فتح مجلد السجلات",
++  "Abrir o Console Mode": "فتح Console Mode",
++  "Acordar o PC pelo controle": "إيقاظ الكمبيوتر بيد التحكم",
++  "Adicionar app": "إضافة تطبيق",
++  "Agora": "الآن",
++  "Agora não": "ليس الآن",
++  "Aguarde, ainda estou trabalhando nisso.": "لحظة، ما زلت أعمل على ذلك.",
++  "Ainda não pode acordar o PC: {0}.": "لا يمكن إيقاظ الكمبيوتر بعد: {0}.",
++  "Beta": "تجريبي",
++  "Ao abrir este jogo": "عند فتح هذه اللعبة",
++  "Ao encerrar": "عند الإنهاء",
++  "Ao voltar ao PC": "عند العودة إلى الكمبيوتر",
++  "Apagar": "حذف",
++  "Aparência": "المظهر",
++  "Aplicada ao iniciar, desfeita ao encerrar.": "يطبق عند البدء ويلغى عند الإنهاء.",
++  "App próprio": "تطبيقك الخاص",
++  "Apps": "التطبيقات",
++  "Argumentos": "وسائط التشغيل",
++  "Argumentos enviados ao aplicativo. Vazio abre sem argumentos.": "وسائط تمرر إلى التطبيق. الفراغ يفتحه بدون وسائط.",
++  "Arte do item em foco": "صورة العنصر المحدد",
++  "Atalhos": "الاختصارات",
++  "Atalhos do controle": "اختصارات يد التحكم",
++  "Ativar": "تشغيل",
++  "Atualizado para a versão {0}": "تم التحديث إلى الإصدار {0}",
++  "Atualizações": "التحديثات",
++  "Automático": "تلقائي",
++  "Avisa se existir uma versão beta mais nova. Não instala nada sozinho.": "ينبهك إذا توفر إصدار تجريبي أحدث. لا يثبت أي شيء من تلقاء نفسه.",
++  "Baixando a versão {0}…": "جار تنزيل الإصدار {0}…",
++  "Baixando… {0}%": "جار التنزيل… {0}%",
++  "Bateria do controle fraca": "بطارية يد التحكم ضعيفة",
++  "Bem-vindo ao Console Mode 2": "مرحبا بك في Console Mode 2",
++  "Botão Xbox / PS": "زر Xbox / PS",
++  "Cada card é um iniciador. A joga; Y (ou o botão direito do mouse) abre as opções do card, como ajustes só para um jogo ou mover na fileira.": "كل بطاقة هي مشغل. A للعب؛ وY (أو زر الفأرة الأيمن) يفتح خيارات البطاقة، مثل إعدادات خاصة بلعبة واحدة أو نقلها في الصف.",
++  "Canal": "القناة",
++  "Cancelar": "إلغاء",
++  "Cole aqui o relatório de diagnóstico (ele já está na área de transferência):": "الصق تقرير التشخيص هنا (موجود بالفعل في الحافظة):",
++  "Colocar a TV em espera ao restaurar": "وضع التلفاز في الاستعداد عند الاستعادة",
++  "Com este botão em foco, ↑ e ↓ ajustam o volume de 5 em 5 e X troca a saída de áudio; ao encerrar a sessão, o áudio volta ao que era antes.": "عند تحديد هذا الزر، ↑ و↓ يضبطان مستوى الصوت بخطوات 5، وX يبدل مخرج الصوت؛ وعند انتهاء الجلسة يعود الصوت كما كان.",
++  "Com o Console Mode na bandeja, ligar um controle traz o app para a frente.": "عندما يكون Console Mode في علبة النظام، تشغيل يد تحكم يجلب التطبيق إلى الواجهة.",
++  "Com um controle PlayStation, o direcional e o analógico escolhem a janela, A abre e B fecha. Desligue se o controle já aparece como Xbox (DS4Windows, Steam).": "مع يد تحكم PlayStation، يختار زر الاتجاهات والعصا النافذة، وA يفتحها وB يغلق العرض. أوقفه إذا كانت يد التحكم تظهر أصلا كـ Xbox (DS4Windows أو Steam).",
++  "Comando ao voltar ao PC (avançado)": "أمر عند العودة إلى الكمبيوتر (متقدم)",
++  "Comando da entrada (avançado)": "أمر المدخل (متقدم)",
++  "Combinações que funcionam mesmo com o Console Mode na bandeja.": "تركيبات تعمل حتى عندما يكون Console Mode في علبة النظام.",
++  "Começar": "ابدأ",
++  "Começar na bandeja": "البدء في علبة النظام",
++  "Como está": "كما هو",
++  "Como o Console Mode abre junto com o Windows.": "كيف يفتح Console Mode مع Windows.",
++  "Concluir": "تم",
++  "Confira a tela de jogo na aba Sessão e aperte Jogar.": "تحقق من شاشة اللعب في علامة تبويب الجلسة ثم اضغط العب.",
++  "Confirmar a imagem ao iniciar": "تأكيد الصورة عند البدء",
++  "Console": "الكونسول",
++  "Console Mode": "Console Mode",
++  "Controle": "يد التحكم",
++  "Controle da TV": "التحكم في التلفاز",
++  "Controle: direcional e A · B cancela. Teclado: digite, Enter salva, Esc cancela.": "يد التحكم: الاتجاهات وA · B للإلغاء. لوحة المفاتيح: اكتب، Enter للحفظ، Esc للإلغاء.",
++  "Controles": "التحكم",
++  "Deixa o adaptador sem fio Xbox, o Bluetooth ou o controle no cabo acordarem o PC da suspensão quando você aperta o botão central do controle. O Windows pede permissão de administrador. Não acorda o PC desligado ou em hibernação, e alguns PCs cortam a energia do Bluetooth ao suspender. Com “Entrar ao conectar o controle” ligado, o PC já acorda no modo console.": "يسمح لمحول Xbox اللاسلكي أو البلوتوث أو يد التحكم السلكية بإيقاظ الكمبيوتر من السكون عند الضغط على الزر الأوسط في يد التحكم. سيطلب Windows إذن المسؤول. لا يمكنه إيقاظ كمبيوتر مطفأ أو في وضع الإسبات، وبعض الأجهزة تقطع الطاقة عن البلوتوث أثناء السكون. عند تفعيل \"الدخول عند توصيل يد التحكم\"، يستيقظ الكمبيوتر مباشرة في وضع الكونسول.",
++  "Deixar ligada": "إبقاؤها تعمل",
++  "Deixar ligadas": "تركها تعمل",
++  "Depois que as telas da mesa voltam.": "بعد عودة شاشات المكتب.",
++  "Desempenho": "الأداء",
++  "Desligada no Windows": "مطفأة في Windows",
++  "Desligado": "متوقف",
++  "Desligar na sessão": "إيقاف أثناء الجلسة",
++  "Devolver os ícones da área de trabalho ao lugar": "إعادة أيقونات سطح المكتب إلى مكانها",
++  "Esconder os ícones da área de trabalho na sessão": "إخفاء أيقونات سطح المكتب أثناء الجلسة",
++  "Para a TV ficar limpa como num console. Se eles já estavam escondidos, continuam assim.": "ليبدو التلفاز نظيفا مثل الكونسول. إن كانت مخفية من قبل تبقى كذلك.",
++  "Durante o jogo": "أثناء اللعب",
++  "Ele transforma o PC num console: põe o jogo na TV (ou na tela que você escolher), apaga as outras telas e abre o Steam Big Picture, o Playnite ou um app seu. Ao voltar, a mesa fica como estava. Use o controle, o mouse ou o teclado.": "يحول الكمبيوتر إلى كونسول: يعرض اللعبة على التلفاز (أو على الشاشة التي تختارها)، ويطفئ الشاشات الأخرى، ويفتح Steam Big Picture أو Playnite أو تطبيقا خاصا بك. وعند عودتك يكون مكتبك كما تركته. استخدم يد التحكم أو الفأرة أو لوحة المفاتيح.",
++  "Em uma sessão, abre o menu por cima do jogo. Sem combinação, segure ☰.": "أثناء الجلسة، يفتح القائمة فوق اللعبة. بدون تركيبة، اضغط مطولا على ☰.",
++  "Em uma sessão, segure por 1 s para devolver as telas e voltar ao PC.": "أثناء الجلسة، اضغط مطولا لمدة ثانية لاستعادة الشاشات والعودة إلى الكمبيوتر.",
++  "Encerra a sessão: telas, resolução, HDR, áudio e limite de FPS voltam ao que eram antes. O Console Mode continua aberto, pronto para a próxima.": "ينهي الجلسة: تعود الشاشات والدقة وHDR والصوت وحد FPS كما كانت. يبقى Console Mode مفتوحا وجاهزا للجلسة التالية.",
++  "Encerrar sessão": "إنهاء الجلسة",
++  "Endereço MAC (opcional)": "عنوان MAC (اختياري)",
++  "Endereço da TV": "عنوان التلفاز",
++  "Entrada do PC": "مدخل الكمبيوتر",
++  "Entrar": "دخول",
++  "Entrar ao conectar o controle": "الدخول عند توصيل يد التحكم",
++  "Escala da interface": "حجم الواجهة",
++  "Escolha a tela": "اختر الشاشة",
++  "Escolha a tela de jogo em Sessão antes de jogar": "اختر شاشة اللعب من الجلسة قبل اللعب",
++  "Escolha como controlar a TV.": "اختر طريقة التحكم في التلفاز.",
++  "Escolha em Sessão": "اختر من الجلسة",
++  "Escolha o que cada tela faz durante a sessão.": "اختر ما تفعله كل شاشة أثناء الجلسة.",
++  "Escolha um aplicativo.": "اختر تطبيقا.",
++  "Escolha um arquivo .exe.": "اختر ملف .exe.",
++  "Escolher app": "اختيار تطبيق",
++  "Escolher janela": "اختيار نافذة",
++  "Esconder da Início": "إخفاء من الرئيسية",
++  "Espaço": "مسافة",
++  "Estado": "الحالة",
++  "Estilo": "النمط",
++  "Estilo da abertura": "نمط الافتتاحية",
++  "Está vendo esta tela?": "هل ترى هذه الشاشة؟",
++  "Explorador de arquivos (ControlFS)": "مستكشف الملفات (ControlFS)",
++  "Falando com a TV… Se ela pedir, aceite na tela da TV.": "جار التواصل مع التلفاز… إذا طلب ذلك، وافق على شاشة التلفاز.",
++  "Fazer o tour": "ابدأ الجولة",
++  "Fecha este menu e devolve o controle ao jogo, do jeito que estava. O B faz o mesmo de qualquer ponto do menu.": "يغلق هذه القائمة ويعيد يد التحكم إلى اللعبة كما كانت. يفعل B الشيء نفسه من أي مكان في القائمة.",
++  "Fechar": "إغلاق",
++  "Fechar janela": "إغلاق النافذة",
++  "Fechar menu": "إغلاق القائمة",
++  "Fechar o iniciador junto": "إغلاق المشغل أيضا",
++  "Fixar na Início": "تثبيت في الرئيسية",
++  "Fone": "سماعة رأس",
++  "Fora da sessão": "خارج الجلسة",
++  "Fora das sessões e com o app em segundo plano: o analógico esquerdo move o ponteiro, A clica, B clica com o botão direito e o analógico direito rola.": "خارج الجلسات وعندما يكون التطبيق في الخلفية: العصا اليسرى تحرك المؤشر، وA للنقر، وB للنقر الأيمن، والعصا اليمنى للتمرير.",
++  "Fora de uma sessão não há nada para restaurar, então este botão só fecha o menu. Durante uma sessão ele encerra a sessão e devolve telas, áudio e resolução ao que eram.": "خارج الجلسة لا يوجد ما يستعاد، لذلك يغلق هذا الزر القائمة فقط. أثناء الجلسة ينهيها ويعيد الشاشات والصوت والدقة كما كانت.",
++  "Fundo da Início": "خلفية الرئيسية",
++  "Google TV / Android TV (rede)": "Google TV / Android TV (الشبكة)",
++  "Gravar combinação…": "تسجيل تركيبة…",
++  "HDR": "HDR",
++  "HDR e VRR mudam aqui durante uma sessão": "يتغير HDR وVRR هنا أثناء الجلسة",
++  "HDR ligado": "HDR مفعل",
++  "IP da TV na sua rede (Configurações → Rede). Dica: reserve esse IP no roteador para ele não mudar.": "عنوان IP للتلفاز على شبكتك (الإعدادات ← الشبكة). نصيحة: احجز هذا العنوان في الراوتر حتى لا يتغير.",
++  "Idioma": "اللغة",
++  "Idioma da interface.": "لغة الواجهة.",
++  "Igual à sessão": "مثل الجلسة",
++  "Imagem": "الصورة",
++  "Indisponível": "غير متاح",
++  "Informe o endereço IP da TV.": "أدخل عنوان IP للتلفاز.",
++  "Inicialização": "بدء التشغيل",
++  "Iniciar com o Windows": "التشغيل مع Windows",
++  "Inspirada no PS1": "مستوحاة من PS1",
++  "Inspirada no PS2": "مستوحاة من PS2",
++  "Inspirada no PS3": "مستوحاة من PS3",
++  "Inspirada no PS4": "مستوحاة من PS4",
++  "Inspirada no Xbox": "مستوحاة من Xbox الأصلي",
++  "Inspirada no Xbox 360": "مستوحاة من Xbox 360",
++  "Inspirada no Xbox One": "مستوحاة من Xbox One",
++  "Instalado · aperte para abrir": "مثبت · اضغط للفتح",
++  "Instalando…": "جار التثبيت…",
++  "Instalar e reiniciar": "تثبيت وإعادة التشغيل",
++  "Início": "الرئيسية",
++  "Início, Sessão e Sistema. Troque de aba com LB e RB no controle, Q e E no teclado, ou clicando no nome dela.": "الرئيسية والجلسة والنظام. تنقل بين علامات التبويب بـ LB وRB في يد التحكم، أو Q وE في لوحة المفاتيح، أو بالنقر على اسمها.",
++  "Ir direto para o jogo": "الانتقال مباشرة إلى اللعبة",
++  "Ir para a janela": "الانتقال إلى النافذة",
++  "Jade": "اليشم",
++  "Janelas": "النوافذ",
++  "Jogando há": "تلعب منذ",
++  "Jogar": "العب",
++  "Layout dos botões": "تخطيط الأزرار",
++  "Layout dos botões, vibração e o controle como mouse.": "تخطيط الأزرار والاهتزاز واستخدام يد التحكم كفأرة.",
++  "Lenta": "بطيئة",
++  "Licenças": "التراخيص",
++  "Licenças, registros e relatar um problema.": "التراخيص والسجلات والإبلاغ عن مشكلة.",
++  "Liga a TV e troca para a entrada do PC agora, sem mexer nas telas. Na primeira vez, pareia com a TV.": "يشغل التلفاز ويحوله إلى مدخل الكمبيوتر الآن دون المساس بالشاشات. في المرة الأولى يقترن بالتلفاز.",
++  "Liga o HDR do Windows só na sessão.": "يشغل HDR في Windows أثناء الجلسة فقط.",
++  "Liga o ajuste do Windows de taxa de atualização variável só na sessão. Ative também no painel da NVIDIA/AMD.": "يشغل إعداد معدل التحديث المتغير في Windows أثناء الجلسة فقط. فعله أيضا في لوحة تحكم NVIDIA/AMD.",
++  "Ligado": "يعمل",
++  "Ligar a TV e trocar a entrada": "تشغيل التلفاز وتبديل المدخل",
++  "Ligar a TV e trocar para a entrada do PC ao entrar no modo console.": "تشغيل التلفاز وتحويله إلى مدخل الكمبيوتر عند بدء وضع الكونسول.",
++  "Limite de FPS": "حد FPS",
++  "Limite ↑↓": "الحد ↑↓",
++  "Lua": "القمر",
++  "Menu": "القائمة",
++  "Menu da sessão": "قائمة الجلسة",
++  "Modo Xbox": "وضع Xbox",
++  "Monitor 27\"": "شاشة 27\"",
++  "Monitor 27\" e notebook.": "شاشة 27\" وحاسوب محمول.",
++  "Mostra agora a abertura escolhida, com o som.": "يعرض الافتتاحية المختارة الآن مع صوتها.",
++  "Mostrar FPS na tela": "إظهار FPS على الشاشة",
++  "Mostrar jogos da Steam na Início": "إظهار ألعاب Steam في الرئيسية",
++  "Mouse pelo controle": "الفأرة عبر يد التحكم",
++  "Mover": "نقل",
++  "Mover na fileira": "النقل في الصف",
++  "Mudar": "تغيير",
++  "Média": "متوسطة",
++  "Na aba Sessão você escolhe a tela de jogo, quais telas apagam, resolução, HDR, áudio e FPS. Tudo volta ao que era quando a sessão acaba.": "في علامة تبويب الجلسة تختار شاشة اللعب، والشاشات التي تطفأ، والدقة، وHDR، والصوت، وFPS. يعود كل شيء كما كان عند انتهاء الجلسة.",
++  "Navegador (JoyChromium)": "المتصفح (JoyChromium)",
++  "Navegue pela web com o controle": "تصفح الويب بيد التحكم",
++  "Navegue pelos seus arquivos com o controle": "تصفح ملفاتك بيد التحكم",
++  "Nenhum adaptador de controle ou Bluetooth deste PC pode acordá-lo. Conecte o adaptador ou o controle e tente de novo.": "لا يوجد محول يد تحكم أو بلوتوث في هذا الكمبيوتر يمكنه إيقاظه. وصل المحول أو يد التحكم وحاول مجددا.",
++  "Nenhum controle disponível para gravar a combinação.": "لا توجد يد تحكم متاحة لتسجيل التركيبة.",
++  "Nenhuma (abre direto)": "لا شيء (يفتح مباشرة)",
++  "Nenhuma outra janela aberta": "لا توجد نوافذ أخرى مفتوحة",
++  "Notebook": "حاسوب محمول",
++  "Não consegui abrir o instalador.": "تعذر فتح المثبت.",
++  "Não consegui procurar atualização agora. Tente de novo mais tarde.": "تعذر البحث عن تحديثات الآن. حاول لاحقا.",
++  "Não controlar": "عدم التحكم",
++  "Não deu para abrir o seletor: {0}": "تعذر فتح أداة اختيار الملفات: {0}",
++  "Não deu para abrir {0}": "تعذر فتح {0}",
++  "Não deu para desligar as outras telas: {0}": "تعذر إطفاء الشاشات الأخرى: {0}",
++  "Não deu para gravar o diário da sessão ({0}); nada foi alterado": "تعذرت كتابة سجل الجلسة ({0})؛ لم يتغير شيء",
++  "Não deu para guardar o setup das telas: {0}": "تعذر حفظ إعداد الشاشات: {0}",
++  "Não deu para instalar · aperte para abrir a página de download": "تعذر التثبيت · اضغط لفتح صفحة التنزيل",
++  "Não deu para salvar os apps: {0}": "تعذر حفظ التطبيقات: {0}",
++  "Não foi possível alterar a inicialização: {0}": "تعذر تغيير إعداد بدء التشغيل: {0}",
++  "Não foi possível ativar. Os detalhes estão no log.": "تعذر التفعيل. التفاصيل في السجل.",
++  "Não foi possível falar com a TV: {0}": "تعذر التواصل مع التلفاز: {0}",
++  "Não foi possível verificar os dispositivos.": "تعذر التحقق من الأجهزة.",
++  "Não há outras telas.": "لا توجد شاشات أخرى.",
++  "Não instalado · aperte para baixar e instalar": "غير مثبت · اضغط للتنزيل والتثبيت",
++  "Não mudar": "بدون تغيير",
++  "Não, voltar": "لا، رجوع",
++  "O Big Picture fechou": "تم إغلاق Big Picture",
++  "O Playnite fechou": "تم إغلاق Playnite",
++  "O Windows não recebeu a permissão; nada foi alterado.": "لم يحصل Windows على الإذن؛ لم يتغير شيء.",
++  "O aplicativo não foi encontrado. Adicione o executável novamente.": "لم يتم العثور على التطبيق. أضف الملف التنفيذي مرة أخرى.",
++  "O app fechou": "تم إغلاق التطبيق",
++  "O dispositivo não foi encontrado na hora de ativar (foi desconectado?). Conecte-o de novo e tente outra vez.": "لم يكن الجهاز موجودا عند التفعيل (هل تم فصله؟). أعد توصيله وحاول مرة أخرى.",
++  "O limite de FPS trava a taxa de quadros dos jogos, pelo RivaTuner (RTSS). ↑ e ↓ mudam o limite na hora; ao encerrar a sessão, ele volta ao que era.": "يحدد حد FPS معدل الإطارات في ألعابك عبر RivaTuner (RTSS). ↑ و↓ يغيران الحد فورا؛ وعند انتهاء الجلسة يعود كما كان.",
++  "O que aconteceu:": "ماذا حدث:",
++  "O que vai abrir": "ما سيتم فتحه",
++  "O seletor de arquivos foi interrompido": "توقفت أداة اختيار الملفات",
++  "Onde o jogo aparece.": "مكان ظهور اللعبة.",
++  "Opções": "الخيارات",
++  "Os jogos instalados aparecem depois dos iniciadores, com a arte da sua biblioteca.": "تظهر الألعاب المثبتة بعد المشغلات، بصور مكتبتك.",
++  "A entra nas miniaturas. Use o direcional para escolher uma janela, A para ir até ela, X para fechar e B para voltar aos botões.": "اضغط A لدخول الشبكة. استخدم زر الاتجاهات لاختيار نافذة، وA للانتقال إليها، وX لإغلاقها، وB للعودة إلى الأزرار.",
++  "Outras telas": "الشاشات الأخرى",
++  "Outras telas: {0}": "الشاشات الأخرى: {0}",
++  "Para acordar a TV em espera profunda (Wake-on-LAN). Deixe vazio se a TV responde mesmo desligada.": "لإيقاظ التلفاز من الاستعداد العميق (Wake-on-LAN). اتركه فارغا إذا كان التلفاز يستجيب وهو مطفأ.",
++  "Pela rede, sem instalar nada. Na TV: Configurações → Sistema → Opções do desenvolvedor → ative \"Depuração USB\" (ou \"Depuração pela rede\"). Na primeira vez, aceite \"Permitir depuração\" na TV.": "عبر الشبكة دون تثبيت أي شيء. على التلفاز: الإعدادات ← النظام ← خيارات المطور ← فعل \"تصحيح أخطاء USB\" (أو \"تصحيح الأخطاء عبر الشبكة\"). في المرة الأولى، وافق على \"السماح بتصحيح الأخطاء\" على التلفاز.",
++  "Pelo": "عبر",
++  "Permite abrir e controlar esta beta por links.": "يتيح فتح هذه النسخة التجريبية والتحكم فيها عبر الروابط.",
++  "PlayStation": "PlayStation",
++  "PlayStation ou Xbox, conforme o controle ligado.": "PlayStation أو Xbox حسب يد التحكم المتصلة.",
++  "Porta HDMI da TV onde o PC está ligado.": "منفذ HDMI في التلفاز الموصول به الكمبيوتر.",
++  "Precisa do RivaTuner (RTSS) instalado": "يتطلب تثبيت RivaTuner (RTSS)",
++  "Preparando a sessão": "جار تجهيز الجلسة",
++  "Primeira vez neste menu?": "أول مرة في هذه القائمة؟",
++  "Processo a acompanhar": "العملية المراد متابعتها",
++  "Procurando atualização…": "جار البحث عن تحديث…",
++  "Procurar atualização": "البحث عن تحديثات",
++  "Procurar atualizações ao abrir": "البحث عن تحديثات عند الفتح",
++  "Pronto para o atalho do controle.": "جاهز لاختصار يد التحكم.",
++  "Pronto. Suspenda o PC e aperte o botão central do controle para testar.": "تم. ضع الكمبيوتر في وضع السكون واضغط الزر الأوسط في يد التحكم للتجربة.",
++  "Pronto: {0} pode acordar o PC.": "جاهز: يمكن لـ {0} إيقاظ الكمبيوتر.",
++  "Próximo": "التالي",
++  "Pular": "تخطي",
++  "Qualquer programa vira um iniciador: emulador, launcher de outra loja, um jogo solto. Ao fechar, suas telas voltam sozinhas.": "أي برنامج يصبح مشغلا: محاكي، أو مشغل متجر آخر، أو لعبة مستقلة. عند إغلاقه تعود شاشاتك تلقائيا.",
++  "Quão rápido o ponteiro anda.": "سرعة حركة المؤشر.",
++  "Registrar links consolemode2alpha": "تسجيل روابط consolemode2alpha",
++  "Relatar um problema": "الإبلاغ عن مشكلة",
++  "Relatório de diagnóstico copiado. Cole-o na página que abriu; ele também está salvo em {0}.": "تم نسخ تقرير التشخيص. الصقه في الصفحة التي فتحت؛ وهو محفوظ أيضا في {0}.",
++  "Remover da Início": "إزالة من الرئيسية",
++  "Resolução": "الدقة",
++  "Restam {0} de bateria. Conecte o cabo ou carregue o controle.": "تبقى {0} من البطارية. وصل الكابل أو اشحن يد التحكم.",
++  "Reunindo as informações do relatório…": "جار جمع معلومات التقرير…",
++  "Rápida": "سريعة",
++  "Sair": "خروج",
++  "Salvar": "حفظ",
++  "Saída de áudio": "مخرج الصوت",
++  "Se você não confirmar, tudo volta sozinho.": "إذا لم تؤكد، يعود كل شيء تلقائيا.",
++  "Segurar ☰ (padrão)": "الضغط المطول على ☰ (افتراضي)",
++  "Segure os botões e depois solte…": "اضغط الأزرار مطولا ثم اتركها…",
++  "Segure por 1 s, com o Console Mode na bandeja ou atrás de outras janelas.": "اضغط مطولا لمدة ثانية، وConsole Mode في علبة النظام أو خلف نوافذ أخرى.",
++  "Segure ☰ (Menu/Options) para abrir o menu da sessão por cima do jogo: janelas, tela e som, volume, FPS e encerrar a sessão.": "اضغط مطولا على ☰ (Menu/Options) لفتح قائمة الجلسة فوق اللعبة: النوافذ، والشاشة والصوت، ومستوى الصوت، وFPS، وإنهاء الجلسة.",
++  "Selecionar": "اختيار",
++  "Sem limite": "بلا حد",
++  "Sessão": "الجلسة",
++  "Sessão encerrada": "انتهت الجلسة",
++  "Sim, estou vendo": "نعم، أراها",
++  "Simulação: nesta beta as telas, o áudio e o HDR ainda não mudam": "محاكاة: في هذه النسخة التجريبية لا تتغير الشاشات والصوت وHDR بعد",
++  "Sistema": "النظام",
++  "Sobre": "حول",
++  "Software": "البرنامج",
++  "Solte para salvar. Aperte {0} sozinho para cancelar.": "اترك للحفظ. اضغط {0} وحده للإلغاء.",
++  "Som": "الأصوات",
++  "Som da abertura": "صوت الافتتاحية",
++  "Sons da interface": "أصوات الواجهة",
++  "Sons de navegação": "أصوات التنقل",
++  "Sons de navegação e de início de sessão.": "أصوات التنقل وبدء الجلسة.",
++  "Steam · última vez {0}": "Steam · آخر لعب: {0}",
++  "Sua sessão": "جلستك",
++  "Suave": "ناعمة",
++  "Só a cor do tema": "لون السمة فقط",
++  "Só olha o GitHub quando você pede, e uma vez ao abrir o app se a opção abaixo estiver ligada.": "لا يتحقق من GitHub إلا عندما تطلب، ومرة واحدة عند فتح التطبيق إذا كان الخيار أدناه مفعلا.",
++  "Só se a TV ignorar a tecla HDMI: um comando de shell do Android que troca para a entrada do PC. Vazio = tecla HDMI escolhida acima.": "فقط إذا تجاهل التلفاز مفتاح HDMI: أمر shell في Android يحول إلى مدخل الكمبيوتر. فارغ = مفتاح HDMI المختار أعلاه.",
++  "TV": "التلفاز",
++  "TV (HDMI)": "التلفاز (HDMI)",
++  "TV da sala": "تلفاز غرفة المعيشة",
++  "Tamanho": "الحجم",
++  "Taxa de atualização": "معدل التحديث",
++  "Tela": "الشاشة",
++  "Tela de jogo": "شاشة اللعب",
++  "Telas": "الشاشات",
++  "Tema": "السمة",
++  "Tema, fundo da Início e tamanho da interface na TV.": "السمة وخلفية الرئيسية وحجم الواجهة على التلفاز.",
++  "Termine a sessão antes de atualizar.": "قم بإنهاء الجلسة قبل التحديث.",
++  "Testando…": "جار الاختبار…",
++  "Testar a TV": "اختبار التلفاز",
++  "Toca um som de entrada junto com a abertura.": "يشغل صوت دخول مع الافتتاحية.",
++  "Todas as configurações": "كل الإعدادات",
++  "Tour": "الجولة",
++  "Três abas": "ثلاث علامات تبويب",
++  "Tudo pronto": "كل شيء جاهز",
++  "Um comando de shell do Android enviado quando as telas da mesa voltam, antes da espera. Ex.: input keyevent 3 (tela inicial). Vazio = nenhum.": "أمر shell في Android يرسل بعد عودة شاشات المكتب، وقبل الاستعداد. مثال: input keyevent 3 (الشاشة الرئيسية). فارغ = لا شيء.",
++  "Um tour rápido mostra o que cada botão faz. Para ver de novo depois, aperte Y aqui no menu.": "جولة سريعة تعرض وظيفة كل زر. لمشاهدتها مرة أخرى لاحقا، اضغط Y هنا في القائمة.",
++  "Usar o controle como mouse": "استخدام يد التحكم كفأرة",
++  "Use dois ou mais botões juntos (como Select + Y), ou só o botão Xbox / PS. Um botão sozinho dispararia no meio do jogo.": "استخدم زرين أو أكثر معا (مثل Select + Y)، أو زر Xbox / PS وحده. الزر الواحد قد ينطلق في منتصف اللعب.",
++  "VRR": "VRR",
++  "Vazio acompanha o executável aberto. Informe o nome, por exemplo: jogo.exe.": "الفراغ يتابع الملف التنفيذي الذي تم فتحه. أدخل الاسم، مثلا: game.exe.",
++  "Veja o que mudou nas notas desta versão.": "اطلع على ما تغير في ملاحظات هذا الإصدار.",
++  "Velocidade": "السرعة",
++  "Ver a abertura": "مشاهدة الافتتاحية",
++  "Ver as novidades": "ما الجديد",
++  "Verificando os dispositivos…": "جار التحقق من الأجهزة…",
++  "Versão": "الإصدار",
++  "Versão instalada e canal beta da 2.0.": "الإصدار المثبت وقناة 2.0 التجريبية.",
++  "Via RTSS, quando instalado.": "عبر RTSS، عند تثبيته.",
++  "Vibrar ao navegar": "الاهتزاز عند التنقل",
++  "Visão de tarefas": "عرض المهام",
++  "Visão de tarefas no controle PlayStation": "عرض المهام بيد تحكم PlayStation",
++  "Você já está na versão mais recente ({0}).": "أنت تستخدم أحدث إصدار بالفعل ({0}).",
++  "Voltar": "رجوع",
++  "Voltar ao PC": "العودة إلى الكمبيوتر",
++  "Voltar ao jogo": "العودة إلى اللعبة",
++  "Voltar para a saída anterior no fim": "العودة إلى المخرج السابق في النهاية",
++  "Volume": "مستوى الصوت",
++  "Volume ↑↓": "مستوى الصوت ↑↓",
++  "Xbox": "Xbox",
++  "app próprio": "تطبيق خاص",
++  "experimental": "تجريبي",
++  "hoje": "اليوم",
++  "há 1 mês": "منذ شهر",
++  "há {0} dias": [
++    "منذ {0} يوم",
++    "منذ يوم",
++    "منذ يومين",
++    "منذ {0} أيام",
++    "منذ {0} يوما",
++    "منذ {0} يوم"
++  ],
++  "há {0} meses": [
++    "منذ {0} شهر",
++    "منذ شهر",
++    "منذ شهرين",
++    "منذ {0} أشهر",
++    "منذ {0} شهرا",
++    "منذ {0} شهر"
++  ],
++  "menos de 1 min": "أقل من دقيقة",
++  "nunca": "أبدا",
++  "ontem": "أمس",
++  "padrão": "افتراضي",
++  "qualquer programa": "أي برنامج",
++  "tela cheia": "ملء الشاشة",
++  "{0} como tela de jogo · {1} · {2}": "{0} كشاشة اللعب · {1} · {2}",
++  "{0} de {1}": "{0} من {1}",
++  "{0} fechou": "تم إغلاق {0}",
++  "{0} h {1} min": "{0} س {1} د",
++  "{0} já é o atalho de \"{1}\". Escolha outra combinação.": "{0} هو اختصار \"{1}\" بالفعل. اختر تركيبة أخرى.",
++  "{0} min": "{0} د",
++  "Áudio": "الصوت",
++  "Áudio: {0}": "الصوت: {0}",
++  "Âmbar": "كهرماني",
++  "Última vez": "آخر لعب"
++}
+diff --git a/crates/cm-app/src/custom_apps.rs b/crates/cm-app/src/custom_apps.rs
+index fe875a5..d90a15e 100644
+--- a/crates/cm-app/src/custom_apps.rs
++++ b/crates/cm-app/src/custom_apps.rs
+@@ -9,13 +9,28 @@ pub struct Editor {
+     id: String, watch: bool, text: String, key: usize,
+     /// A Sistema → TV row (title, description) instead of a custom app's field.
+     tv: Option<(&'static str, &'static str)>,
++    /// The on-screen keyboard shows the Arabic letters instead of the Latin ones.
++    arabic: bool,
+ }
+ 
+ impl Editor {
+     /// The same keyboard for a text row of Sistema → TV (tv.rs).
+-    pub fn for_tv(title: &'static str, desc: &'static str, text: String) -> Self { Editor { id: String::new(), watch: false, text, key: 0, tv: Some((title, desc)) } }
++    pub fn for_tv(title: &'static str, desc: &'static str, text: String) -> Self { Editor { id: String::new(), watch: false, text, key: 0, tv: Some((title, desc)), arabic: false } }
++
++    /// The characters of the keyboard page on screen.
++    fn keys(&self) -> &'static str { if self.arabic { ARABIC_KEYS } else { KEYS } }
+ }
+ const KEYS: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .-_/:\\\"=,+*?";
++/// The Arabic page: the 28 letters in alphabetical order, hamza and the letter forms, then the
++/// same digits and symbols as the Latin page, with the Arabic comma and question mark.
++const ARABIC_KEYS: &str = "ابتثجحخدذرزسشصضطظعغفقكلمنهويءأإآةىؤئ0123456789 .-_/:\\\"=,+*?،؟";
++/// The buttons after the characters: delete, switch the letters, save, cancel.
++const BUTTONS: usize = 4;
++
++/// Whether a text reads right to left: its first letter is Arabic (or Hebrew).
++fn starts_right_to_left(text: &str) -> bool {
++    text.chars().find(|c| c.is_alphabetic()).is_some_and(|c| matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF))
++}
+ 
+ pub fn is_custom(item: &Item) -> bool { matches!(item, Item::Launcher(l) if l.custom_id.is_some()) }
+ 
+@@ -127,7 +142,7 @@ impl Console {
+         let Some(app) = self.custom_entry().cloned() else { return };
+         match sel {
+             0 => return self.start_launch(cx),
+-            4 | 5 => self.custom_editor = Some(Editor { id: app.id, watch: sel == 5, text: if sel == 5 { app.watch_process } else { app.arguments }, key: 0, tv: None }),
++            4 | 5 => self.custom_editor = Some(Editor { id: app.id, watch: sel == 5, text: if sel == 5 { app.watch_process } else { app.arguments }, key: 0, tv: None, arabic: false }),
+             6 => self.view = View::Moving,
+             7 => {
+                 let mut config = self.config.clone();
+@@ -192,7 +207,9 @@ impl Console {
+     pub(crate) fn custom_press(&mut self, p: Pad, cx: &mut Context<Self>) -> bool {
+         if self.picking_app { return true; }
+         let Some(edit) = &mut self.custom_editor else { return false };
+-        let n = KEYS.chars().count() + 3;
++        let n = edit.keys().chars().count() + BUTTONS;
++        // the Arabic page runs right to left, so the D-pad's left goes to the next key
++        let p = match (p, edit.arabic) { (Pad::Left, true) => Pad::Right, (Pad::Right, true) => Pad::Left, (p, _) => p };
+         match p {
+             Pad::Left => edit.key = edit.key.saturating_sub(1),
+             Pad::Right => edit.key = (edit.key + 1).min(n - 1),
+@@ -200,6 +217,8 @@ impl Console {
+             Pad::Down => edit.key = (edit.key + 10).min(n - 1),
+             Pad::B => self.finish_custom_editor(false, cx),
+             Pad::A => { let key = edit.key; self.editor_button(key, cx); }
++            // Y switches between the Latin and the Arabic letters
++            Pad::Y => { let key = edit.keys().chars().count() + 1; self.editor_button(key, cx); }
+             _ => {}
+         }
+         cx.notify(); true
+@@ -207,10 +226,16 @@ impl Console {
+ 
+     fn editor_button(&mut self, key: usize, cx: &mut Context<Self>) {
+         let Some(edit) = &mut self.custom_editor else { return };
+-        let n = KEYS.chars().count();
+-        if let Some(ch) = KEYS.chars().nth(key) { edit.text.push(ch); }
++        let n = edit.keys().chars().count();
++        if let Some(ch) = edit.keys().chars().nth(key) { edit.text.push(ch); }
+         else if key == n { edit.text.pop(); }
+-        else { self.finish_custom_editor(key == n + 1, cx); }
++        else if key == n + 1 {
++            // keep the focus on this button, which moves with the page's length
++            edit.arabic = !edit.arabic;
++            edit.key = edit.keys().chars().count() + 1;
++            self.sounds.play(Sound::Move);
++        }
++        else { self.finish_custom_editor(key == n + 2, cx); }
+         cx.notify();
+     }
+ 
+@@ -224,11 +249,16 @@ impl Console {
+                 _ => format!("{}│", edit.text),
+             }
+         } else { format!("{}│", edit.text) };
+-        let mut labels: Vec<String> = KEYS.chars().map(|c| if c == ' ' { t("Espaço").into() } else { c.to_string() }).collect();
+-        labels.extend([t("Apagar").into(), t("Salvar").into(), t("Cancelar").into()]);
++        // Arabic typed text reads right to left, with the caret at its left end
++        let value = if starts_right_to_left(&edit.text) { format!("\u{202B}{value}\u{202C}") } else { value };
++        let mut labels: Vec<String> = edit.keys().chars().map(|c| if c == ' ' { t("Espaço").into() } else { c.to_string() }).collect();
++        // the switch names the letters it brings up (language names are never translated)
++        labels.extend([t("Apagar").into(), (if edit.arabic { "ABC" } else { "عربي" }).into(), t("Salvar").into(), t("Cancelar").into()]);
+         let mut grid = div().flex().flex_col().gap(ui.u(8.));
+         for (row, keys) in labels.chunks(10).enumerate() {
+-            grid = grid.child(div().flex().gap(ui.u(8.)).children(keys.iter().enumerate().map(|(col, label)| {
++            // the Arabic page reads right to left: each row starts on the right
++            let line = if edit.arabic { div().flex().flex_row_reverse() } else { div().flex() };
++            grid = grid.child(line.gap(ui.u(8.)).children(keys.iter().enumerate().map(|(col, label)| {
+                 let i = row * 10 + col;
+                 div().id(("custom-key", i)).min_w(ui.u(78.)).px(ui.u(6.)).py(ui.u(10.)).text_size(ui.u(18.)).text_center().rounded(ui.u(8.))
+                     .bg(if i == edit.key { color::white(0.25) } else { color::white(0.07) }).border(ui.u(2.)).border_color(if i == edit.key { color::focus() } else { gpui::transparent_black() })
+diff --git a/crates/cm-app/src/i18n.rs b/crates/cm-app/src/i18n.rs
+index 06b0338..474def8 100644
+--- a/crates/cm-app/src/i18n.rs
++++ b/crates/cm-app/src/i18n.rs
+@@ -23,24 +23,30 @@ use std::{
+ 
+ /// Language codes as 1.7 stores them in `appLanguage`, and how each language names itself in the
+ /// picker (never translated). The order is the index used everywhere below.
+-pub const LANGUAGES: [(&str, &str); 6] =
+-    [("pt-BR", "Português (Brasil)"), ("en-US", "English"), ("es-ES", "Español"), ("de-DE", "Deutsch"), ("fr-FR", "Français"), ("ru-RU", "Русский")];
++pub const LANGUAGES: [(&str, &str); 7] =
++    [("pt-BR", "Português (Brasil)"), ("en-US", "English"), ("es-ES", "Español"), ("de-DE", "Deutsch"), ("fr-FR", "Français"), ("ru-RU", "Русский"), ("ar-SA", "العربية")];
+ 
+ /// The embedded catalogs, by [`LANGUAGES`] index (Portuguese: none).
+-const SOURCES: [Option<&str>; 6] = [
++const SOURCES: [Option<&str>; 7] = [
+     None,
+     Some(include_str!("../locales/en-US.json")),
+     Some(include_str!("../locales/es-ES.json")),
+     Some(include_str!("../locales/de-DE.json")),
+     Some(include_str!("../locales/fr-FR.json")),
+     Some(include_str!("../locales/ru-RU.json")),
++    Some(include_str!("../locales/ar-SA.json")),
+ ];
+ 
++/// Languages written right to left, by [`LANGUAGES`] index. Their texts are wrapped in
++/// RLE … PDF (U+202B … U+202C) when the catalog loads, so the text system lays each one out right
++/// to left and keeps Latin names and numbers inside it in place.
++const RIGHT_TO_LEFT: [bool; 7] = [false, false, false, false, false, false, true];
++
+ enum Entry { One(&'static str), Forms(Vec<&'static str>) }
+ 
+ type Catalog = HashMap<&'static str, Entry>;
+ 
+-static CATALOGS: OnceLock<[Catalog; 6]> = OnceLock::new();
++static CATALOGS: OnceLock<[Catalog; 7]> = OnceLock::new();
+ static CURRENT: AtomicUsize = AtomicUsize::new(0);
+ 
+ fn leak(s: &str) -> &'static str { Box::leak(s.to_owned().into_boxed_str()) }
+@@ -61,14 +67,26 @@ fn parse(text: &str) -> Result<Catalog, String> {
+     Ok(catalog)
+ }
+ 
+-fn catalogs() -> &'static [Catalog; 6] {
++fn catalogs() -> &'static [Catalog; 7] {
+     CATALOGS.get_or_init(|| std::array::from_fn(|i| match SOURCES[i] {
+         // a broken catalog is a bug caught by the tests; at run time it just falls back to Portuguese
++        Some(text) if RIGHT_TO_LEFT[i] => embed_right_to_left(parse(text).unwrap_or_default()),
+         Some(text) => parse(text).unwrap_or_default(),
+         None => Catalog::new(),
+     }))
+ }
+ 
++/// Wraps every text of a right-to-left catalog in a right-to-left embedding.
++fn embed_right_to_left(catalog: Catalog) -> Catalog {
++    let rtl = |s: &str| leak(&format!("\u{202B}{s}\u{202C}"));
++    catalog.into_iter().map(|(key, entry)| (key, match entry {
++        Entry::One(s) => Entry::One(rtl(s)),
++        Entry::Forms(f) => Entry::Forms(f.into_iter().map(rtl).collect()),
++    })).collect()
++}
++
++
++
+ // ───────────── choosing the language ─────────────
+ 
+ /// The index in [`LANGUAGES`] for a code: exact, else the same language (`en-GB` → en-US).
+@@ -89,6 +107,7 @@ pub fn index_of_langid(langid: u16) -> usize {
+         0x07 => 3, // German
+         0x0c => 4, // French
+         0x19 => 5, // Russian
++        0x01 => 6, // Arabic
+         _ => 0,    // Portuguese, and anything we don't have
+     }
+ }
+@@ -155,13 +174,22 @@ fn fill(text: &str, args: &[&dyn Display]) -> String {
+ pub fn tf(src: &str, args: &[&dyn Display]) -> String { fill(t(src), args) }
+ 
+ /// Which plural form a language uses for `n`: Russian has three (1, 21… / 2–4, 22… / 0, 5–20…),
+-/// French counts 0 and 1 as singular, the rest have two (1 / other).
++/// Arabic six (0 / 1 / 2 / 3–10, 103… / 11–99, 111… / 100, 101…), French counts 0 and 1 as
++/// singular, the rest have two (1 / other).
+ pub fn plural_index(lang: &str, n: u64) -> usize {
+     match lang {
+         "ru-RU" => {
+             let (m10, m100) = (n % 10, n % 100);
+             if m10 == 1 && m100 != 11 { 0 } else if (2..=4).contains(&m10) && !(12..=14).contains(&m100) { 1 } else { 2 }
+         }
++        "ar-SA" => match (n, n % 100) {
++            (0, _) => 0,
++            (1, _) => 1,
++            (2, _) => 2,
++            (_, 3..=10) => 3,
++            (_, 11..=99) => 4,
++            _ => 5,
++        },
+         "fr-FR" => usize::from(n >= 2),
+         _ => usize::from(n != 1),
+     }
+@@ -308,7 +336,7 @@ mod tests {
+     #[test]
+     fn every_catalog_has_the_same_keys() {
+         let en: BTreeSet<_> = load(1).keys().copied().collect();
+-        for i in 2..6 {
++        for i in 2..LANGUAGES.len() {
+             let keys: BTreeSet<_> = load(i).keys().copied().collect();
+             let missing: Vec<_> = en.difference(&keys).collect();
+             let extra: Vec<_> = keys.difference(&en).collect();
+@@ -322,7 +350,7 @@ mod tests {
+         assert!(used.len() > 100, "the extraction found only {} texts", used.len());
+         let mut wanted: BTreeSet<String> = used.keys().cloned().collect();
+         wanted.extend(table_texts());
+-        for i in 1..6 {
++        for i in 1..LANGUAGES.len() {
+             let cat = load(i);
+             let missing: Vec<_> = wanted.iter().filter(|k| !cat.contains_key(k.as_str())).collect();
+             assert!(missing.is_empty(), "{} lacks {} texts: {missing:#?}", LANGUAGES[i].0, missing.len());
+@@ -360,9 +388,11 @@ mod tests {
+ 
+     #[test]
+     fn placeholders_match_the_source() {
+-        for i in 1..6 {
++        for i in 1..LANGUAGES.len() {
+             for (key, e) in load(i) {
+-                for text in forms(&e) {
++                for (form, text) in forms(&e).into_iter().enumerate() {
++                    // Arabic's "one" and "two" forms say the number in the word itself (يوم, يومين)
++                    if LANGUAGES[i].0 == "ar-SA" && matches!(e, Entry::Forms(_)) && (form == 1 || form == 2) { continue; }
+                     assert_eq!(placeholders(key), placeholders(text), "{} · {key:?} → {text:?}", LANGUAGES[i].0);
+                 }
+             }
+@@ -370,11 +400,11 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn russian_has_three_plural_forms_and_the_others_one_or_two() {
+-        for i in 1..6 {
++    fn russian_has_three_plural_forms_arabic_six_and_the_others_one_or_two() {
++        for i in 1..LANGUAGES.len() {
+             for (key, e) in load(i) {
+                 if let Entry::Forms(f) = e {
+-                    let want = if LANGUAGES[i].0 == "ru-RU" { 3 } else { 2 };
++                    let want = match LANGUAGES[i].0 { "ru-RU" => 3, "ar-SA" => 6, _ => 2 };
+                     assert_eq!(f.len(), want, "{} · {key:?}", LANGUAGES[i].0);
+                     assert!(key.contains("{0}"), "{key:?}: only a count has forms");
+                 }
+@@ -384,6 +414,8 @@ mod tests {
+         let pick = |n| plural_index("ru-RU", n);
+         assert_eq!([1, 21, 2, 4, 22, 5, 11, 12, 14, 20, 25, 30].map(pick), [0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2]);
+         assert_eq!((plural_index("fr-FR", 1), plural_index("fr-FR", 2), plural_index("en-US", 1), plural_index("en-US", 2)), (0, 1, 0, 1));
++        let arabic = |n| plural_index("ar-SA", n);
++        assert_eq!([0, 1, 2, 3, 10, 11, 30, 99, 100, 102, 103, 111].map(arabic), [0, 1, 2, 3, 3, 4, 4, 4, 5, 5, 3, 4]);
+     }
+ 
+     /// Per language, the texts that truly read the same as the Portuguese source (brands, units,
+@@ -397,12 +429,13 @@ mod tests {
+         ]),
+         ("fr-FR", &["Beta", "Canal", "Console", "Console Mode", "HDR", "Jade", "Limite de FPS", "Limite ↑↓", "Menu", "PlayStation", "TV", "TV (HDMI)", "VRR", "Volume", "Volume ↑↓", "Xbox", "{0} h {1} min", "{0} min"]),
+         ("ru-RU", &["Console Mode", "HDR", "PlayStation", "VRR", "Xbox"]),
++        ("ar-SA", &["Console Mode", "HDR", "PlayStation", "VRR", "Xbox"]),
+     ];
+ 
+     #[test]
+     fn no_translation_is_the_portuguese_source_left_as_is() {
+         let mut left = Vec::new();
+-        for i in 1..6 {
++        for i in 1..LANGUAGES.len() {
+             for (key, e) in load(i) {
+                 if SAME_AS_SOURCE.iter().any(|(l, keys)| *l == LANGUAGES[i].0 && keys.contains(&key)) || is_symbolic(key) { continue; }
+                 if forms(&e).iter().any(|text| *text == key) { left.push(format!("{} · {key}", LANGUAGES[i].0)); }
+@@ -432,12 +465,14 @@ mod tests {
+         // Windows' LANGIDs: pt-BR 0x416, en-US 0x409, es-MX 0x80a, de-AT 0xc07, fr-CA 0xc0c, ru 0x419, ja 0x411
+         assert_eq!([0x416, 0x409, 0x80a, 0xc07, 0xc0c, 0x419, 0x411].map(index_of_langid), [0, 1, 2, 3, 4, 5, 0]);
+         assert_eq!(resolve("ru-RU"), 5);
++        // Arabic: any region, and Windows in Arabic (ar-SA 0x401, ar-EG 0xc01)
++        assert_eq!((index_of("ar-EG"), index_of_langid(0x401), index_of_langid(0xc01)), (Some(6), 6, 6));
+     }
+ 
+     #[test]
+     fn the_texts_render_in_every_language() {
+         let _guard = LANGUAGE.lock().unwrap_or_else(|e| e.into_inner());
+-        for i in 0..6 {
++        for i in 0..LANGUAGES.len() {
+             CURRENT.store(i, Ordering::Relaxed);
+             assert!(!t("Jogar").is_empty() && !t("Sistema").is_empty());
+             assert!(tn("há {0} dias", 21).contains("21"), "{}", LANGUAGES[i].0);
+@@ -445,4 +480,18 @@ mod tests {
+         }
+         CURRENT.store(0, Ordering::Relaxed);
+     }
++
++    #[test]
++    fn arabic_texts_are_embedded_right_to_left() {
++        let _guard = LANGUAGE.lock().unwrap_or_else(|e| e.into_inner());
++        CURRENT.store(6, Ordering::Relaxed);
++        assert!(RIGHT_TO_LEFT[current()]);
++        assert_eq!(t("Jogar"), "\u{202B}العب\u{202C}");
++        assert_eq!(tf("Abrindo {0}", &[&"Steam"]), "\u{202B}جار فتح Steam\u{202C}");
++        assert_eq!(tn("há {0} dias", 2), "\u{202B}منذ يومين\u{202C}");
++        assert_eq!(tn("há {0} dias", 5), "\u{202B}منذ 5 أيام\u{202C}");
++        CURRENT.store(1, Ordering::Relaxed);
++        assert!(!RIGHT_TO_LEFT[current()] && t("Jogar") == "Play");
++        CURRENT.store(0, Ordering::Relaxed);
++    }
+ }
+-- 
+2.56.0.windows.4
+

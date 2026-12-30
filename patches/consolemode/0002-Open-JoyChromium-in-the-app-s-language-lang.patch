@@ -1,0 +1,92 @@
+From f6d2727e3b968e2ca674834d272d558f1cddce38 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Wed, 30 Dec 2026 07:08:16 +0300
+Subject: [PATCH 2/5] Open JoyChromium in the app's language (--lang)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/cm-app/src/helper_apps.rs      |  3 ++-
+ crates/cm-core/src/helper_apps.rs     | 20 ++++++++++++++++++++
+ crates/cm-platform/src/helper_apps.rs |  7 ++++---
+ 3 files changed, 26 insertions(+), 4 deletions(-)
+
+diff --git a/crates/cm-app/src/helper_apps.rs b/crates/cm-app/src/helper_apps.rs
+index bdc6411..adf9aad 100644
+--- a/crates/cm-app/src/helper_apps.rs
++++ b/crates/cm-app/src/helper_apps.rs
+@@ -69,7 +69,8 @@ impl Console {
+                     self.app_in_front = false;
+                     if let Some(w) = self.window { cx.defer(move |cx| { let _ = w.update(cx, |_, w, _| crate::stage::step_aside(w)); }); }
+                 }
+-                if !win::open(app) {
++                let language = if app == App::JoyChromium { cm_core::helper_apps::joychromium_language_arg(crate::i18n::code()) } else { None };
++                if !win::open(app, language) {
+                     crate::startup_log(&format!("{}: não abriu, abrindo a página de download", app.name()));
+                     return win::open_release_page(app);
+                 }
+diff --git a/crates/cm-core/src/helper_apps.rs b/crates/cm-core/src/helper_apps.rs
+index f22e39c..044f492 100644
+--- a/crates/cm-core/src/helper_apps.rs
++++ b/crates/cm-core/src/helper_apps.rs
+@@ -34,6 +34,17 @@ pub const JOYCHROMIUM_UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\Current
+ /// Back to a window, for this run only; handed to the open instance when going back to the PC.
+ pub const JOYCHROMIUM_WINDOW_ARG: &str = "--window";
+ 
++/// JoyChromium opened from the menu speaks the app's language when it has it (Arabic, English,
++/// Portuguese); otherwise it keeps the language picked in JoyChromium itself.
++pub fn joychromium_language_arg(app_language: &str) -> Option<&'static str> {
++    match app_language.split('-').next().unwrap_or_default().to_ascii_lowercase().as_str() {
++        "ar" => Some("--lang=ar"),
++        "en" => Some("--lang=en"),
++        "pt" => Some("--lang=pt-br"),
++        _ => None,
++    }
++}
++
+ impl App {
+     /// The name in logs and in the diagnostic report.
+     pub fn name(self) -> &'static str { match self { App::ControlFs => "ControlFS", App::JoyChromium => "JoyChromium" } }
+@@ -301,6 +312,15 @@ mod tests {
+         assert_eq!(pick_setup(App::ControlFs, "{}", false), None);
+     }
+ 
++    #[test]
++    fn joychromium_gets_the_app_language_it_knows() {
++        assert_eq!(joychromium_language_arg("ar-SA"), Some("--lang=ar"));
++        assert_eq!(joychromium_language_arg("en-US"), Some("--lang=en"));
++        assert_eq!(joychromium_language_arg("pt-BR"), Some("--lang=pt-br"));
++        assert_eq!(joychromium_language_arg("fr-FR"), None);
++        assert_eq!(joychromium_language_arg(""), None);
++    }
++
+     #[test]
+     fn joychromium_takes_the_setup_for_this_processor() {
+         let json = format!("[{}]", release("v0.1.3-alpha", false, &[
+diff --git a/crates/cm-platform/src/helper_apps.rs b/crates/cm-platform/src/helper_apps.rs
+index 1887759..308348f 100644
+--- a/crates/cm-platform/src/helper_apps.rs
++++ b/crates/cm-platform/src/helper_apps.rs
+@@ -90,8 +90,8 @@ fn foreground() -> isize { unsafe { GetForegroundWindow() }.0 as isize }
+ 
+ /// Opens it from the session menu: ControlFS with `--start` (or its open window brought forward,
+ /// since starting it again can leave a second copy), JoyChromium with `--tv` (a second run hands it
+-/// to the open one). False when it isn't installed or didn't start.
+-pub fn open(app: App) -> bool {
++/// to the open one), plus `extra` (JoyChromium: the app's language). False when it isn't installed or didn't start.
++pub fn open(app: App, extra: Option<&str>) -> bool {
+     let Some(exe) = find_exe(app) else { return false };
+     if app == App::ControlFs {
+         let open = main_window(app);
+@@ -102,7 +102,8 @@ pub fn open(app: App) -> bool {
+             return true;
+         }
+     }
+-    match launch::start_exe(&exe, &app.open_args().join(" ")) {
++    let args: Vec<&str> = app.open_args().iter().copied().chain(extra).collect();
++    match launch::start_exe(&exe, &args.join(" ")) {
+         Some(_) => { log(app, "aberto pelo menu da sessão"); true }
+         None => { log(app, "não foi possível abrir"); false }
+     }
+-- 
+2.56.0.windows.4
+

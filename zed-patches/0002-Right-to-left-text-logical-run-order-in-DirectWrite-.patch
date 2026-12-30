@@ -1,0 +1,313 @@
+From 503297062c90fae032ddeac6645599af597ce304 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Wed, 30 Dec 2026 06:47:10 +0300
+Subject: [PATCH 2/2] Right-to-left text: logical run order in DirectWrite,
+ bidi reordering per wrapped line
+
+---
+ crates/gpui/Cargo.toml                  |   2 +
+ crates/gpui/src/text_system/line.rs     | 123 ++++++++++++++++++++++++
+ crates/gpui_windows/src/direct_write.rs |  43 +++++++++
+ 3 files changed, 168 insertions(+)
+
+diff --git a/crates/gpui/Cargo.toml b/crates/gpui/Cargo.toml
+index 3300a44..236f2f9 100644
+--- a/crates/gpui/Cargo.toml
++++ b/crates/gpui/Cargo.toml
+@@ -116,6 +116,8 @@ taffy = { workspace = true, features = [
+ ] }
+ thiserror.workspace = true
+ unicode-segmentation.workspace = true
++# Console Mode (Arabic): right-to-left painting in text_system/line.rs
++unicode-bidi = "0.3"
+ gpui_util.workspace = true
+ hdrhistogram = { workspace = true, optional = true }
+ waker-fn = "1.2.0"
+diff --git a/crates/gpui/src/text_system/line.rs b/crates/gpui/src/text_system/line.rs
+index e0eb71f..7a372ae 100644
+--- a/crates/gpui/src/text_system/line.rs
++++ b/crates/gpui/src/text_system/line.rs
+@@ -145,6 +145,7 @@ impl ShapedLine {
+         paint_line(
+             origin,
+             &self.layout,
++            Some(&self.text),
+             line_height,
+             align,
+             align_width,
+@@ -401,6 +402,7 @@ impl LineLayout {
+         paint_line(
+             origin,
+             self,
++            None,
+             line_height,
+             align,
+             align_width,
+@@ -480,6 +482,7 @@ impl WrappedLine {
+         paint_line(
+             origin,
+             &self.layout.unwrapped_layout,
++            Some(&self.text),
+             line_height,
+             align,
+             align_width,
+@@ -530,6 +533,7 @@ impl WrappedLine {
+ fn paint_line(
+     origin: Point<Pixels>,
+     layout: &LineLayout,
++    text: Option<&str>,
+     line_height: Pixels,
+     align: TextAlign,
+     align_width: Option<Pixels>,
+@@ -570,6 +574,10 @@ fn paint_line(
+         let mut prev_glyph_position = Point::default();
+         let mut max_glyph_size = size(px(0.), px(0.));
+         let mut first_glyph_x = origin.x;
++        // Console Mode (Arabic): with right-to-left text, each glyph's x on its line comes from
++        // the bidi reordering instead of its position in text order.
++        let visual_offsets = text.and_then(|text| visual_glyph_offsets(layout, wrap_boundaries, text));
++        let mut line_origin_x = glyph_origin.x;
+         for (run_ix, run) in layout.runs.iter().enumerate() {
+             max_glyph_size = text_system.bounding_box(run.font_id, layout.font_size).size;
+ 
+@@ -629,8 +637,12 @@ fn paint_line(
+                         wraps.peek(),
+                     );
+                     glyph_origin.y += line_height;
++                    line_origin_x = glyph_origin.x;
+                 }
+                 prev_glyph_position = glyph.position;
++                if let Some(offsets) = &visual_offsets {
++                    glyph_origin.x = line_origin_x + offsets[run_ix][glyph_ix];
++                }
+ 
+                 let mut finished_underline: Option<(Point<Pixels>, UnderlineStyle, Range<usize>)> =
+                     None;
+@@ -789,6 +801,116 @@ fn paint_line(
+     })
+ }
+ 
++/// Console Mode (Arabic): the x of every glyph from the start of its wrapped line, in visual order,
++/// when `text` has right-to-left parts; None otherwise (and when anything doesn't line up, so the
++/// upstream left-to-right painting is used).
++///
++/// The platform text system gives glyphs in text order, laid out left to right, with
++/// right-to-left runs already shaped and mirrored. Each wrapped line is reordered here with the
++/// Unicode bidi algorithm at paragraph level left-to-right, the same level DirectWrite lays the
++/// line out with, so explicit embeddings (RLE … PDF around Arabic texts) set the direction.
++/// Glyphs sharing a text index (one cluster) move together.
++fn visual_glyph_offsets(
++    layout: &LineLayout,
++    wrap_boundaries: &[WrapBoundary],
++    text: &str,
++) -> Option<Vec<Vec<Pixels>>> {
++    use unicode_bidi::{Level, ParagraphBidiInfo};
++
++    if text.len() != layout.len || layout.runs.is_empty() {
++        return None;
++    }
++    let bidi = ParagraphBidiInfo::new(text, Some(Level::ltr()));
++    if !bidi.has_rtl() {
++        return None;
++    }
++
++    struct Glyph {
++        run: usize,
++        glyph: usize,
++        index: usize,
++        x: Pixels,
++    }
++    let mut glyphs = Vec::new();
++    for (run_ix, run) in layout.runs.iter().enumerate() {
++        for (glyph_ix, glyph) in run.glyphs.iter().enumerate() {
++            glyphs.push(Glyph { run: run_ix, glyph: glyph_ix, index: glyph.index, x: glyph.position.x });
++        }
++    }
++    if glyphs.is_empty() || glyphs.windows(2).any(|w| w[1].index < w[0].index) {
++        return None;
++    }
++
++    let mut line_starts = vec![0usize];
++    for boundary in wrap_boundaries {
++        line_starts.push(
++            glyphs
++                .iter()
++                .position(|g| g.run == boundary.run_ix && g.glyph == boundary.glyph_ix)?,
++        );
++    }
++    line_starts.push(glyphs.len());
++
++    let mut offsets: Vec<Vec<Pixels>> = layout
++        .runs
++        .iter()
++        .map(|run| vec![Pixels::ZERO; run.glyphs.len()])
++        .collect();
++    for line in line_starts.windows(2) {
++        let (first, end) = (line[0], line[1]);
++        if first >= end {
++            continue;
++        }
++        let byte_start = glyphs[first].index;
++        let (byte_end, end_x) = match glyphs.get(end) {
++            Some(next) => (next.index, next.x),
++            None => (text.len(), layout.width),
++        };
++        if byte_start >= byte_end || !text.is_char_boundary(byte_start) || !text.is_char_boundary(byte_end) {
++            return None;
++        }
++
++        // clusters of the line: [start, end) in `glyphs`
++        let mut clusters: Vec<(usize, usize)> = Vec::new();
++        let mut cluster_start = first;
++        for k in first + 1..=end {
++            if k == end || glyphs[k].index != glyphs[cluster_start].index {
++                clusters.push((cluster_start, k));
++                cluster_start = k;
++            }
++        }
++        let cluster_width = |ci: usize| {
++            let next_x = clusters.get(ci + 1).map_or(end_x, |next| glyphs[next.0].x);
++            next_x - glyphs[clusters[ci].0].x
++        };
++
++        let (levels, runs) = bidi.visual_runs(byte_start..byte_end);
++        let mut x = Pixels::ZERO;
++        let mut placed = 0;
++        for run in runs {
++            let mut members: Vec<usize> = (0..clusters.len())
++                .filter(|&ci| run.contains(&glyphs[clusters[ci].0].index))
++                .collect();
++            if levels[run.start].is_rtl() {
++                members.reverse();
++            }
++            for ci in members {
++                let (start, stop) = clusters[ci];
++                let base = glyphs[start].x;
++                for g in &glyphs[start..stop] {
++                    offsets[g.run][g.glyph] = x + (g.x - base);
++                }
++                x += cluster_width(ci);
++                placed += 1;
++            }
++        }
++        if placed != clusters.len() {
++            return None;
++        }
++    }
++    Some(offsets)
++}
++
+ /// Painting backgrounds walks every glyph and opens a layer, so callers skip it when there's
+ /// nothing to paint.
+ fn has_background(decoration_runs: &[DecorationRun]) -> bool {
+@@ -1285,6 +1407,7 @@ mod tests {
+                 paint_line(
+                     origin,
+                     &wrapped.unwrapped_layout,
++                    None,
+                     line_height,
+                     TextAlign::Left,
+                     Some(px(16.)),
+diff --git a/crates/gpui_windows/src/direct_write.rs b/crates/gpui_windows/src/direct_write.rs
+index 82ff963..c9e0f08 100644
+--- a/crates/gpui_windows/src/direct_write.rs
++++ b/crates/gpui_windows/src/direct_write.rs
+@@ -578,6 +578,7 @@ impl DirectWriteState {
+                 components,
+                 index_converter: StringIndexConverter::new(text),
+                 runs: &mut runs,
++                run_extents: Vec::new(),
+                 layout: &text_layout,
+                 width: 0.0,
+             };
+@@ -588,6 +589,11 @@ impl DirectWriteState {
+                 0.0,
+             )?;
+             let width = px(renderer_context.width);
++            let run_extents = std::mem::take(&mut renderer_context.run_extents);
++            // Console Mode (Arabic): DirectWrite draws runs in visual order. GPUI wraps and paints
++            // in logical order (gpui::text_system::line reorders right-to-left runs per line), so
++            // put the runs back in text order and lay them out left to right.
++            put_runs_in_logical_order(&mut runs, &run_extents);
+ 
+             Ok(LineLayout {
+                 font_size,
+@@ -1190,10 +1196,39 @@ struct RendererContext<'t, 'a, 'b> {
+     components: &'a DirectWriteComponents,
+     index_converter: StringIndexConverter<'a>,
+     runs: &'b mut Vec<ShapedRun>,
++    /// Console Mode (Arabic): where each pushed run starts and ends on the x axis, as drawn.
++    run_extents: Vec<(f32, f32)>,
+     layout: &'b IDWriteTextLayout,
+     width: f32,
+ }
+ 
++/// Console Mode (Arabic): sorts runs by the text position of their first glyph and moves their
++/// glyphs so the runs follow each other from x = 0 in that order. Within a run DirectWrite already
++/// gives glyphs in text order (also in right-to-left runs, whose glyphs it shaped and mirrored).
++fn put_runs_in_logical_order(runs: &mut Vec<ShapedRun>, extents: &[(f32, f32)]) {
++    if runs.len() != extents.len() || runs.len() < 2 {
++        return;
++    }
++    let first_index = |run: &ShapedRun| run.glyphs.first().map_or(usize::MAX, |g| g.index);
++    if runs.windows(2).all(|w| first_index(&w[0]) <= first_index(&w[1])) {
++        return;
++    }
++    let mut order: Vec<usize> = (0..runs.len()).collect();
++    order.sort_by_key(|&i| first_index(&runs[i]));
++    let mut taken: Vec<Option<ShapedRun>> = runs.drain(..).map(Some).collect();
++    let mut x = 0.0f32;
++    for i in order {
++        let (start, end) = extents[i];
++        let mut run = taken[i].take().unwrap();
++        let shift = x - start;
++        for glyph in &mut run.glyphs {
++            glyph.position.x += px(shift);
++        }
++        x += end - start;
++        runs.push(run);
++    }
++}
++
+ #[derive(Debug)]
+ struct ClusterAnalyzer<'t> {
+     utf16_idx: usize,
+@@ -1351,6 +1386,7 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
+                 Ok,
+             )?;
+ 
++        let run_start_x = context.width;
+         if let Some(text) = text {
+             // Tabs have layout advances but no glyph advances. Keep invisible
+             // glyphs so LineLayout can map their byte indices to caret positions.
+@@ -1387,6 +1423,7 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
+             }
+             if !glyphs.is_empty() {
+                 context.runs.push(ShapedRun { font_id, glyphs });
++                context.run_extents.push((run_start_x, context.width));
+             }
+         } else {
+             let color_font = unsafe { font_face.IsColorFont().as_bool() };
+@@ -1450,6 +1487,7 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
+                 glyph_idx += cluster_glyph_count;
+             }
+             context.runs.push(ShapedRun { font_id, glyphs });
++            context.run_extents.push((run_start_x, context.width));
+         }
+         Ok(())
+     }
+@@ -1550,6 +1588,11 @@ impl<'a> StringIndexConverter<'a> {
+     }
+ 
+     fn advance_to_utf16_ix(&mut self, utf16_target: usize) {
++        // Console Mode (Arabic): runs arrive in visual order, so the target can be behind us.
++        if utf16_target < self.utf16_ix {
++            self.utf8_ix = 0;
++            self.utf16_ix = 0;
++        }
+         for (ix, c) in self.text[self.utf8_ix..].char_indices() {
+             if self.utf16_ix >= utf16_target {
+                 self.utf8_ix += ix;
+-- 
+2.56.0.windows.4
+

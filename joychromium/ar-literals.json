@@ -1,0 +1,71 @@
+{
+  "exact": {
+    "Configurações": "الإعدادات",
+    "Tema personalizado": "سمة مخصصة",
+    "Use %s onde vai a busca": "ضع %s مكان كلمات البحث",
+    "URL de início": "عنوان البداية",
+    "URL da nova aba": "عنوان اللسان الجديد",
+    "Spatial: pula entre elementos · Cursor: ponteiro · Arrows: setas": "Spatial: التنقل بين العناصر · Cursor: مؤشر · Arrows: مفاتيح الأسهم",
+    "Ghostery engine": "محرك Ghostery",
+    "Tenta a versão segura; pergunta antes de cair para http": "يجرب النسخة الآمنة أولا، ويسأل قبل الرجوع إلى http",
+    "Instaladores e scripts do seu sistema são recusados": "ترفض ملفات التثبيت والسكربتات التي تعمل على نظامك",
+    "Aplica ao reiniciar": "يطبق بعد إعادة التشغيل",
+    "Off": "متوقف",
+    "Desligado por padrão. Ajuda a corrigir erros; nenhuma página visitada é enviada.": "متوقف افتراضيا. يساعد على إصلاح الأخطاء، ولا ترسل أي صفحة زرتها.",
+    "Desconecta de todos os sites": "يسجل خروجك من كل المواقع",
+    "Baixar": "تنزيل",
+    "Nome": "الاسم",
+    "https://exemplo.com/busca?q=%s": "https://example.com/search?q=%s",
+    "Verificando…": "جار التحقق…",
+    "Indisponível neste build.": "غير متوفر في هذه النسخة.",
+    "DNS over HTTPS aplica ao reiniciar.": "يطبق DNS عبر HTTPS بعد إعادة التشغيل.",
+    "Pesquisar ou digitar um endereço": "ابحث أو اكتب عنوانا",
+    "Histórico": "السجل",
+    "Páginas visitadas em abas normais. Abas privadas e páginas do próprio JoyChromium nunca são gravadas.": "الصفحات التي زرتها في الألسنة العادية. الألسنة الخاصة وصفحات JoyChromium نفسه لا تحفظ أبدا.",
+    "Limpar tudo": "مسح الكل",
+    "Pesquisar no histórico": "البحث في السجل",
+    "Favoritos": "المفضلة",
+    "Filtrar favoritos": "تصفية المفضلة",
+    "Não foi possível abrir esta página": "تعذر فتح هذه الصفحة",
+    "O JoyChromium tentou primeiro a versão segura (https) e ela não respondeu. Abrir em http não é privado: qualquer pessoa na rede pode ler ou alterar o que você vê.": "جرب JoyChromium النسخة الآمنة (https) أولا ولم تستجب. الفتح عبر http ليس خاصا: يمكن لأي شخص على الشبكة قراءة ما تراه أو تغييره.",
+    "Tentar de novo": "حاول مرة أخرى",
+    "Ir para o início": "اذهب إلى البداية",
+    "Abrir em http mesmo assim": "افتح عبر http على أي حال",
+    "Sem conexão segura": "لا يوجد اتصال آمن",
+    "Página de nova aba": "صفحة اللسان الجديد",
+    "Busca, favoritos e histórico": "البحث والمفضلة والسجل",
+    "Abrir YouTube TV": "افتح YouTube TV",
+    "Start page": "صفحة البداية",
+    "Search, favorites, history": "البحث والمفضلة والسجل",
+    "Open YouTube TV": "افتح YouTube TV",
+    "Generic": "عامة",
+    "Restaurar sessão": "استعادة الجلسة",
+    "Nova aba": "لسان جديد",
+    "Página inicial": "الصفحة الرئيسية",
+    "URL fixa": "عنوان ثابت"
+  },
+  "prefix": [
+    [
+      "Falhou: ",
+      "فشل: "
+    ],
+    [
+      "Salvo em ",
+      "حفظ في "
+    ],
+    [
+      "Confira: ",
+      "راجع: "
+    ]
+  ],
+  "replace": [
+    [
+      ": ok",
+      ": مسموح"
+    ],
+    [
+      ": bloqueado",
+      ": محجوب"
+    ]
+  ]
+}

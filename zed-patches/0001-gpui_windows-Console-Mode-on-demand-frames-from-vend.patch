@@ -1,0 +1,215 @@
+From 7e0e1e758597a197a848a76ee274f8d27c53c0a3 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Wed, 30 Dec 2026 06:32:44 +0300
+Subject: [PATCH 1/2] gpui_windows: Console Mode on-demand frames (from
+ vendor/)
+
+---
+ crates/gpui_windows/CHANGES-CONSOLE-MODE.md | 29 +++++++++++++++++++++
+ crates/gpui_windows/src/events.rs           |  5 +++-
+ crates/gpui_windows/src/platform.rs         | 26 ++++++++++++++++++
+ crates/gpui_windows/src/vsync.rs            | 26 ++++++++++++++++++
+ crates/gpui_windows/src/window.rs           | 17 ++++++++++++
+ 5 files changed, 102 insertions(+), 1 deletion(-)
+ create mode 100644 crates/gpui_windows/CHANGES-CONSOLE-MODE.md
+
+diff --git a/crates/gpui_windows/CHANGES-CONSOLE-MODE.md b/crates/gpui_windows/CHANGES-CONSOLE-MODE.md
+new file mode 100644
+index 0000000..4b8cee0
+--- /dev/null
++++ b/crates/gpui_windows/CHANGES-CONSOLE-MODE.md
+@@ -0,0 +1,29 @@
++# gpui_windows — Console Mode 2 changes
++
++Copy of `crates/gpui_windows` from [zed-industries/zed](https://github.com/zed-industries/zed) at
++`917559da35dd4d626205da705b071c800c9c2553` (Apache-2.0, see `LICENSE-APACHE`), used through
++`[patch]` in the workspace `Cargo.toml`. Everything else of GPUI still comes from that commit.
++
++## What changed
++
++**Frames on demand instead of on every vsync.** Upstream, the `VSyncProvider` thread invalidates
++every window on every vsync, so an idle window still wakes the UI thread 60–240 times a second.
++GPUI core already supports demand-driven platforms (`PlatformWindow::frame_waker` and
++`schedule_frame`, used by macOS); this copy implements them on Windows:
++
++- `window.rs`: each window has `frame_demand`; `frame_waker()` and `schedule_frame()` set it and
++  wake the vsync thread.
++- `platform.rs` (`begin_vsync_thread`): while some window wants a frame, and for `DEMAND_LINGER`
++  (300 ms) after the last request, it behaves as upstream (invalidate on every vsync). Otherwise it
++  parks until woken, with an `IDLE_HEARTBEAT` (1 s) as a safety net. `detach_gpu` wakes it to stop.
++- `events.rs`: a draw deferred because another draw was running asks for a frame again.
++- `vsync.rs`: the thread handle, `wake_vsync()`, and the two constants.
++- `Cargo.toml`: workspace inheritance replaced with the values of zed's workspace at that commit.
++
++Measured on the owner's PC (240 Hz monitor), app idle on the Home: 22–80 M CPU cycles/s before,
++6–8 M after (QueryProcessCycleTime, 30 s windows).
++
++## Updating GPUI
++
++When the GPUI pin moves, copy the new `crates/gpui_windows` over this folder, re-apply the changes
++above (search for "Console Mode"), and refresh the dependency versions in `Cargo.toml`.
+diff --git a/crates/gpui_windows/src/events.rs b/crates/gpui_windows/src/events.rs
+index d308bfa..ab147e9 100644
+--- a/crates/gpui_windows/src/events.rs
++++ b/crates/gpui_windows/src/events.rs
+@@ -1369,7 +1369,10 @@ impl WindowsWindowInner {
+             // loop until the in-progress draw unwinds. The vsync thread
+             // re-invalidates every window on each vsync (see
+             // `begin_vsync_thread`), so the deferred frame still gets drawn,
+-            // at most one vsync late.
++            // at most one vsync late. (Console Mode: it only does while a window
++            // wants frames, so this one asks.)
++            self.state.frame_demand.store(true, std::sync::atomic::Ordering::Release);
++            crate::wake_vsync();
+             unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+             return Some(0);
+         };
+diff --git a/crates/gpui_windows/src/platform.rs b/crates/gpui_windows/src/platform.rs
+index a5f0d49..3489c37 100644
+--- a/crates/gpui_windows/src/platform.rs
++++ b/crates/gpui_windows/src/platform.rs
+@@ -42,6 +42,8 @@ use gpui::*;
+ struct TrackedWindow {
+     handle: SafeHwnd,
+     frame_signal: Arc<PlatformFrameSignal>,
++    /// Console Mode: the window wants a frame (see vsync.rs).
++    wanted: Arc<AtomicBool>,
+ }
+ 
+ impl TrackedWindow {
+@@ -422,6 +424,8 @@ impl WindowsPlatform {
+             // Not joined: the thread can be sending this thread a message. It exits after its
+             // next vsync, and drops its reference to the devices then.
+             stop.store(true, Ordering::Release);
++            // Console Mode: it may be asleep waiting for demand
++            crate::wake_vsync();
+         }
+         self.inner.state.directx_devices.borrow_mut().take();
+     }
+@@ -441,8 +445,28 @@ impl WindowsPlatform {
+         std::thread::Builder::new()
+             .name("VSyncProvider".to_owned())
+             .spawn(move || {
++                crate::set_vsync_thread(Some(std::thread::current()));
+                 let vsync_provider = VSyncProvider::new();
++                let mut last_demand = std::time::Instant::now();
++                let mut last_beat = std::time::Instant::now();
+                 loop {
++                    // Console Mode: while no window wants a frame (and the linger is over), sleep
++                    // until one asks or the heartbeat is due, instead of waking on every vsync.
++                    let wanted = all_windows.upgrade().is_some_and(|windows| {
++                        windows.read().iter().fold(false, |any, w| w.wanted.swap(false, Ordering::AcqRel) | any)
++                    });
++                    if wanted {
++                        last_demand = std::time::Instant::now();
++                    }
++                    let active = last_demand.elapsed() < DEMAND_LINGER;
++                    if !active && last_beat.elapsed() < IDLE_HEARTBEAT {
++                        std::thread::park_timeout(IDLE_HEARTBEAT.saturating_sub(last_beat.elapsed()));
++                        if stop.load(Ordering::Acquire) {
++                            break;
++                        }
++                        continue;
++                    }
++                    last_beat = std::time::Instant::now();
+                     let signal_source = vsync_provider.wait_for_vsync();
+                     let signal_at = PlatformFrameSignal::capture(scheduler::Instant::now);
+                     if stop.load(Ordering::Acquire) {
+@@ -481,6 +505,7 @@ impl WindowsPlatform {
+                         }
+                     }
+                 }
++                crate::set_vsync_thread(None);
+             })
+             .unwrap();
+     }
+@@ -752,6 +777,7 @@ impl Platform for WindowsPlatform {
+         self.raw_window_handles.write().push(TrackedWindow {
+             handle: handle.into(),
+             frame_signal: window.state.frame_signal.clone(),
++            wanted: window.state.frame_demand.clone(),
+         });
+ 
+         Ok(Box::new(window))
+diff --git a/crates/gpui_windows/src/vsync.rs b/crates/gpui_windows/src/vsync.rs
+index 5121c41..c661122 100644
+--- a/crates/gpui_windows/src/vsync.rs
++++ b/crates/gpui_windows/src/vsync.rs
+@@ -84,6 +84,32 @@ fn retrieve_duration(counts: u64, ticks_per_second: u64) -> Duration {
+     Duration::from_micros(counts / ticks_per_microsecond)
+ }
+ 
++// ── Console Mode: frames on demand ──────────────────────────────────────────────────────────
++// Upstream invalidates every window on every vsync, so an idle app still wakes 60-240 times a
++// second. Here the vsync thread does that only while a window wants frames (GPUI's frame waker
++// and schedule_frame, as on macOS) and for a short while after, so deferred frames still land;
++// otherwise it sleeps, with a slow heartbeat as a safety net.
++
++/// The vsync thread, woken by a window that wants a frame.
++static VSYNC_THREAD: std::sync::Mutex<Option<std::thread::Thread>> = std::sync::Mutex::new(None);
++
++pub(crate) fn set_vsync_thread(thread: Option<std::thread::Thread>) {
++    *VSYNC_THREAD.lock().unwrap_or_else(|e| e.into_inner()) = thread;
++}
++
++/// A window wants a frame: the vsync thread wakes (it may be sleeping).
++pub(crate) fn wake_vsync() {
++    if let Some(t) = VSYNC_THREAD.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
++        t.unpark();
++    }
++}
++
++/// After the last demand, keep invalidating on every vsync this long (as upstream does), so a
++/// frame deferred while another draw was running still gets drawn.
++pub(crate) const DEMAND_LINGER: Duration = Duration::from_millis(300);
++/// While idle, every window is still invalidated this often.
++pub(crate) const IDLE_HEARTBEAT: Duration = Duration::from_millis(1000);
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/gpui_windows/src/window.rs b/crates/gpui_windows/src/window.rs
+index 5d8415a..a8e3475 100644
+--- a/crates/gpui_windows/src/window.rs
++++ b/crates/gpui_windows/src/window.rs
+@@ -55,6 +55,8 @@ pub struct WindowsWindowState {
+ 
+     pub callbacks: Callbacks,
+     pub frame_signal: Arc<PlatformFrameSignal>,
++    /// Console Mode: GPUI asked for a frame (frame waker / schedule_frame); read by the vsync thread.
++    pub frame_demand: Arc<std::sync::atomic::AtomicBool>,
+     pub input_handler: Cell<Option<PlatformInputHandler>>,
+     pub ime_enabled: Cell<bool>,
+     pub pending_surrogate: Cell<Option<u16>>,
+@@ -171,6 +173,7 @@ impl WindowsWindowState {
+             min_size,
+             callbacks,
+             frame_signal: Arc::new(PlatformFrameSignal::new()),
++            frame_demand: Arc::new(std::sync::atomic::AtomicBool::new(true)),
+             input_handler: Cell::new(input_handler),
+             ime_enabled: Cell::new(true),
+             pending_surrogate: Cell::new(pending_surrogate),
+@@ -1051,6 +1054,20 @@ impl PlatformWindow for WindowsWindow {
+             .render_to_image(scene, self.state.background_appearance.get())
+     }
+ 
++    // Console Mode: frames on demand (see vsync.rs).
++    fn schedule_frame(&self) {
++        self.state.frame_demand.store(true, std::sync::atomic::Ordering::Release);
++        crate::wake_vsync();
++    }
++
++    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
++        let demand = self.state.frame_demand.clone();
++        Some(Rc::new(move || {
++            demand.store(true, std::sync::atomic::Ordering::Release);
++            crate::wake_vsync();
++        }))
++    }
++
+     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+         self.state.renderer.borrow().sprite_atlas()
+     }
+-- 
+2.56.0.windows.4
+

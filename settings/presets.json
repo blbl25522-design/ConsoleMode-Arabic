@@ -1,0 +1,21 @@
+{
+  "consolemode": {
+    "appLanguage": "ar-SA",
+    "homeShortcut": 1024
+  },
+  "joychromium": {
+    "language": "ar",
+    "startup": "NewTab",
+    "newTab": "NewTabPage",
+    "shortcuts": [
+      { "name": "Google", "url": "https://www.google.com" },
+      { "name": "YouTube", "url": "https://www.youtube.com" }
+    ]
+  },
+  "padswitch": {
+    "lang": "ar",
+    "default": "Ps4",
+    "profile": "*ps4",
+    "hide": "1"
+  }
+}

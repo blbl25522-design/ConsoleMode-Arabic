@@ -1,0 +1,163 @@
+From 25d9223413fbfb9b1996f489e40e2eaf640c0282 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Wed, 30 Dec 2026 07:20:59 +0300
+Subject: [PATCH 1/2] Remote control for Console Mode: --profile, --pause,
+ --resume, --show and status.txt
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/App.cs | 105 +++++++++++++++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 101 insertions(+), 4 deletions(-)
+
+diff --git a/src/App.cs b/src/App.cs
+index 89cecff..e02dd90 100644
+--- a/src/App.cs
++++ b/src/App.cs
+@@ -797,6 +797,46 @@ namespace PadSwitch
+             timer.Start();
+         }
+ 
++        // ---------------------------------------------------------------- remote control (Console Mode)
++        // Console Mode runs "PadSwitch.exe --profile *ps4", "--pause", "--resume" or "--show": a running
++        // PadSwitch gets it through Remote.Event and does it here. What runs now goes to Remote.StatusFile.
++        public void RunRemote(string command)
++        {
++            if (command == null) return;
++            if (command == "show") { ShowFromTray(); return; }
++            if (command == "pause" || command == "resume")
++            {
++                bool on = command == "pause";
++                if (engine.Paused != on) { engine.SetPaused(on); ShowPaused(on, true); }
++                WriteRemoteStatus();
++                return;
++            }
++            if (command.StartsWith("profile "))
++            {
++                string id = command.Substring(8).Trim();
++                PadProfile pr = PadProfile.BuiltIns().Concat(profiles).FirstOrDefault(p => p.Id == id);
++                if (pr == null) return;
++                if (engine.Paused) { engine.SetPaused(false); ShowPaused(false, true); }
++                UseProfile(pr);
++                WriteRemoteStatus();
++            }
++        }
++
++        private string lastRemoteStatus;
++        private void WriteRemoteStatus()
++        {
++            if (sample != null) return;
++            string text = "exe=" + Application.ExecutablePath + "\nprofile=" + (engine.Profile ?? "") + "\npaused=" + (engine.Paused ? "1" : "0") + "\n";
++            if (text == lastRemoteStatus) return;
++            lastRemoteStatus = text;
++            try
++            {
++                Directory.CreateDirectory(Remote.Dir);
++                File.WriteAllText(Remote.StatusFile, text, new UTF8Encoding(false));
++            }
++            catch (Exception) { }
++        }
++
+         // ---------------------------------------------------------------- pause
+         private void ShowPaused(bool paused, bool force)
+         {
+@@ -1191,6 +1231,7 @@ namespace PadSwitch
+ 
+             ShowProfile(sample == null ? engine.Profile : PadProfile.BrawlhallaId);
+             ShowPaused(engine.Paused, false);
++            WriteRemoteStatus();
+             int xbox = pads.Count(p => p.Converted ? p.Mode == PadMode.Xbox : p.Type == 2 || p.Type == 3);
+             string error = engine.Error;
+             status.ForeColor = error.Length > 0 ? Theme.Red : xbox > 4 ? Theme.Amber : Theme.Muted;
+@@ -1891,6 +1932,12 @@ namespace PadSwitch
+             {
+                 if (!first)
+                 {
++                    string remote = Remote.Parse(args);
++                    if (remote != null)
++                    {
++                        try { Remote.Send(remote); EventWaitHandle.OpenExisting(Remote.Event).Set(); return 0; }
++                        catch (Exception) { return 4; }
++                    }
+                     // Opening PadSwitch again brings the running one forward (it may be in the tray).
+                     if (args.Length == 0)
+                     {
+@@ -1937,10 +1984,12 @@ namespace PadSwitch
+                 Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { Report(e.Exception); };
+                 AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e) { Report(e.ExceptionObject as Exception); };
+                 HidHide.Guard = true;
++                string firstRemote = Remote.Parse(args);
++                if (firstRemote != null) Remote.Send(firstRemote);
+                 MainForm main = new MainForm();
+                 main.UseTray = true;
+-                // Started by Windows at sign-in: stay out of the way, in the tray.
+-                main.StartHidden = args.Length == 1 && args[0] == Startup.Argument;
++                // Started by Windows at sign-in, or by Console Mode for a profile or a pause: stay out of the way, in the tray.
++                main.StartHidden = (args.Length == 1 && args[0] == Startup.Argument) || (firstRemote != null && firstRemote != "show");
+                 using (EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent))
+                 {
+                     Thread waiter = new Thread(delegate ()
+@@ -1950,11 +1999,59 @@ namespace PadSwitch
+                     });
+                     waiter.IsBackground = true;
+                     waiter.Start();
+-                    main.SetUpTrayIfWanted();
+-                    Application.Run(main);
++                    using (EventWaitHandle command = new EventWaitHandle(firstRemote != null, EventResetMode.AutoReset, Remote.Event))
++                    {
++                        Thread remoteWaiter = new Thread(delegate ()
++                        {
++                            while (command.WaitOne())
++                            {
++                                for (int i = 0; i < 200 && !main.IsHandleCreated; i++) Thread.Sleep(50);
++                                string c = Remote.Take();
++                                try { if (c != null && main.IsHandleCreated) main.BeginInvoke((Action)(() => main.RunRemote(c))); } catch (Exception) { }
++                            }
++                        });
++                        remoteWaiter.IsBackground = true;
++                        remoteWaiter.Start();
++                        main.SetUpTrayIfWanted();
++                        Application.Run(main);
++                    }
+                 }
+                 return 0;
+             }
+         }
+     }
++
++    // Commands from Console Mode (or any launcher): parsed from the command line, passed in a small file.
++    internal static class Remote
++    {
++        public const string Event = "PadSwitch.Command";
++        public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PadSwitch");
++        public static readonly string CommandFile = Path.Combine(Dir, "command.txt");
++        public static readonly string StatusFile = Path.Combine(Dir, "status.txt");
++
++        public static string Parse(string[] args)
++        {
++            if (args.Length == 1 && (args[0] == "--pause" || args[0] == "--resume" || args[0] == "--show")) return args[0].Substring(2);
++            if (args.Length == 2 && args[0] == "--profile" && args[1].Trim().Length > 0) return "profile " + args[1].Trim();
++            return null;
++        }
++
++        public static void Send(string command)
++        {
++            Directory.CreateDirectory(Dir);
++            File.WriteAllText(CommandFile, command, new UTF8Encoding(false));
++        }
++
++        public static string Take()
++        {
++            try
++            {
++                if (!File.Exists(CommandFile)) return null;
++                string c = File.ReadAllText(CommandFile, Encoding.UTF8).Trim();
++                File.Delete(CommandFile);
++                return c.Length > 0 ? c : null;
++            }
++            catch (Exception) { return null; }
++        }
++    }
+ }
+-- 
+2.56.0.windows.4
+
