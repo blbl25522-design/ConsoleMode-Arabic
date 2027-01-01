@@ -140,6 +140,8 @@ fn declared_home(path: &str) -> Option<Usage> {
 const INSTANCE_ID: DEVPROPKEY = DEVPROPKEY { fmtid: GUID::from_u128(0x78c34fc8_104a_4aca_9ea4_524d52996e57), pid: 256 };
 const FRIENDLY_NAME: DEVPROPKEY = DEVPROPKEY { fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0), pid: 14 };
 const DEVICE_DESC: DEVPROPKEY = DEVPROPKEY { fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0), pid: 2 };
+/// DEVPKEY_Device_Service: the driver service of a device node.
+const SERVICE: DEVPROPKEY = DEVPROPKEY { fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0), pid: 6 };
 /// DEVPKEY {104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2: Bluetooth battery level, one byte, 0..100.
 const BT_BATTERY: DEVPROPKEY = DEVPROPKEY { fmtid: GUID::from_u128(0x104ea319_6ee2_4701_bd47_8ddbf425bbe5), pid: 2 };
 
@@ -181,6 +183,23 @@ fn dev_node_of(path: &str) -> u32 {
     let w = wide(&id);
     let mut node = 0u32;
     if unsafe { CM_Locate_DevNodeW(&mut node, PCWSTR(w.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) } == CR_SUCCESS { node } else { 0 }
+}
+
+/// A controller made by ViGEmBus (PadSwitch, DS4Windows): SDL's device path → its node → up the
+/// device tree, looking for the ViGEmBus driver (as PadSwitch tells its own pads apart).
+pub fn is_virtual_pad(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix(r"\\?\").or_else(|| path.strip_prefix(r"\\.\")) else { return false };
+    let first = rest.find('#').map_or(rest.len(), |i| i + 1);
+    let id = match rest[first..].find("#{") { Some(i) => &rest[..first + i], None => rest };
+    let w = wide(&id.replace('#', "\\").to_uppercase());
+    let mut node = 0u32;
+    if unsafe { CM_Locate_DevNodeW(&mut node, PCWSTR(w.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) } != CR_SUCCESS { return false; }
+    for _ in 0..16 {
+        if node == 0 { break; }
+        if node_string(node, &SERVICE).is_some_and(|s| s.eq_ignore_ascii_case("ViGEmBus")) { return true; }
+        node = parent_of(node);
+    }
+    false
 }
 
 fn parent_of(node: u32) -> u32 {

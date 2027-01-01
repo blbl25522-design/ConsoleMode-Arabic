@@ -479,5 +479,17 @@
   "Não pode ser convertido": "Kann nicht umgewandelt werden",
   "Original": "Original",
   "Desligada": "Aus",
-  "A do próprio controle": "Die eigene des Controllers"
+  "A do próprio controle": "Die eigene des Controllers",
+  "Ordem dos jogadores": "Spielerreihenfolge",
+  "Calibragem e botões": "Kalibrierung und Tasten",
+  "Abre o PadSwitch": "Öffnet PadSwitch",
+  "Jogador {0}: aperte A no seu controle": "Spieler {0}: Drücke A auf deinem Controller",
+  "Os jogadores apertam A, um de cada vez. B termina.": "Die Spieler drücken nacheinander A. B beendet.",
+  "Ordem dos jogadores salva": "Spielerreihenfolge gespeichert",
+  "Escolher": "Auswählen",
+  "PadSwitch": "PadSwitch",
+  "Forçar o fechamento": "Schließen erzwingen",
+  "Se não fechar, aperte X de novo para forçar.": "Wenn es sich nicht schließt, drücke erneut X, um es zu erzwingen.",
+  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "Dieses Programm läuft als Administrator: Bestätige die Windows-Abfrage, um es zu beenden.",
+  "Não foi possível encerrar este programa.": "Dieses Programm konnte nicht beendet werden."
 }

@@ -479,5 +479,17 @@
   "Não pode ser convertido": "Cannot be converted",
   "Original": "Original",
   "Desligada": "Off",
-  "A do próprio controle": "The controller's own"
+  "A do próprio controle": "The controller's own",
+  "Ordem dos jogadores": "Player order",
+  "Calibragem e botões": "Calibration and buttons",
+  "Abre o PadSwitch": "Opens PadSwitch",
+  "Jogador {0}: aperte A no seu controle": "Player {0}: press A on your controller",
+  "Os jogadores apertam A, um de cada vez. B termina.": "Players press A one at a time. B finishes.",
+  "Ordem dos jogadores salva": "Player order saved",
+  "Escolher": "Choose",
+  "PadSwitch": "PadSwitch",
+  "Forçar o fechamento": "Force close",
+  "Se não fechar, aperte X de novo para forçar.": "If it doesn't close, press X again to force it.",
+  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "This program runs as administrator: confirm the Windows prompt to end it.",
+  "Não foi possível encerrar este programa.": "This program could not be ended."
 }

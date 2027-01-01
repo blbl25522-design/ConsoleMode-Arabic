@@ -18,6 +18,11 @@
 - الرجوع إلى الرئيسية بعد نحو 3 ثوان من إغلاق التطبيق بدل 10.
 - كل ضغطة زر تُحسب مرة واحدة حتى لو ظهرت اليد مرتين (PadSwitch أو Steam أو DS4Windows).
 - JoyChromium يفتح بلغة Console Mode.
+- **يفتح على ملء الشاشة** مباشرة.
+- **قائمة PadSwitch في قائمة الجلسة** (اضغط ستارت مطولا): البروفايل، الإخفاء، **ترتيب اللاعبين** (كل لاعب يضغط A بالدور)، ونوع كل يد واهتزازها وإضاءتها، وزر لفتح المعايرة والأزرار.
+- **القائمة لا تحرّك ما خلفها:** وهي مفتوحة فوق Steam أو لعبة أو المتصفح تبقى اليد الافتراضية ساكنة، فلا تتحرك اللعبة مع القائمة.
+- **إغلاق لعبة عالقة:** في «النوافذ» اضغط X للإغلاق، وX مرة ثانية لإنهائها بالقوة.
+- **ملء الشاشة لأي تطبيق:** اضغط الأنالوجين معا (L3 + R3) خمس ثوان، فتصير النافذة الأمامية ملء الشاشة، وكرّرها للرجوع.
 
 ### JoyChromium بالعربية
 - واجهة وإعدادات وجولة ترحيب بالعربية، من اليمين إلى اليسار.
@@ -30,10 +35,11 @@
 - يتلقى الأوامر من Console Mode: `--profile` و`--hide` و`--startup` و`--mode` و`--rumble` و`--light` و`--show`.
 - يكتب حالته وأياديه المتصلة في `%LOCALAPPDATA%\PadSwitch\status.txt`.
 - يحفظ الأوامر المتتالية في طابور، فلا يضيع أي أمر.
+- ترتيب اللاعبين من Console Mode (`--order`)، ويسمح لـ Console Mode بقراءة الأيادي الحقيقية وهي مخفية عن الألعاب (`--companion`)، ويُسكّن الأيادي الافتراضية خلف القائمة (`mute.txt`).
 
 ## التثبيت
 
-1. حمّل `ConsoleMode-Arabic-1.0.0.zip` من [الإصدارات](../../releases/latest) وفك الضغط.
+1. حمّل `ConsoleMode-Arabic-1.1.0.zip` من [الإصدارات](../../releases/latest) وفك الضغط.
 2. شغّل `install.cmd`.
 
 المثبّت يتولى الباقي:
@@ -84,15 +90,20 @@
   - Holding the Xbox/PS button returns to the Home, also from inside a session.
   - Back on the Home about 3 s after an app closes, instead of about 10 s.
   - One press per button, even when a controller shows up twice.
+  - Opens full screen.
+  - A PadSwitch panel in the session menu (hold Start): profile, hiding, player order (each player presses A in turn), each controller's type, rumble and light.
+  - The session menu no longer moves the game, Steam or browser behind it: PadSwitch keeps its virtual pads at rest while the menu is open.
+  - Windows list: X closes a window, X again force-closes a program that hangs.
+  - Hold L3 + R3 for 5 seconds to make the window in front full screen (again to undo).
 - **JoyChromium:**
   - Arabic interface with right-to-left layout.
   - Standard Arabic keyboard.
   - Opens on the start page with Google search and your favourites.
   - One press per button and one step per D-pad press.
-- **PadSwitch:** remote commands for Console Mode, and a `status.txt` listing its state and connected controllers.
+- **PadSwitch:** remote commands for Console Mode (profiles, hiding, player order, per-controller settings), a `status.txt` listing its state and connected controllers, and letting Console Mode read the real controllers while the virtual ones stay at rest behind its menu.
 
 **Install:**
-1. Download `ConsoleMode-Arabic-1.0.0.zip` from Releases.
+1. Download `ConsoleMode-Arabic-1.1.0.zip` from Releases.
 2. Run `install.cmd`.
 
 It installs the official Console Mode 2.0 Beta 4 and JoyChromium 0.1.6 if they are missing, and verifies their checksums first. Then it replaces only the changed files and keeps the originals as `.before-arabic`. `uninstall.cmd` puts the originals back.

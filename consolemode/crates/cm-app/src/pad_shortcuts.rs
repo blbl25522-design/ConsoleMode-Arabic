@@ -356,6 +356,8 @@ struct Pad {
     left: (f64, f64),
     right: (f64, f64),
     playstation: bool,
+    /// Stick clicks held: 1 = L3, 2 = R3.
+    sticks: u8,
 }
 
 pub fn is_playstation(p: &sdl3::gamepad::Gamepad) -> bool {
@@ -436,11 +438,17 @@ pub struct Pads {
     /// "Gravar combinação…" in progress, and the live combo last reported.
     capture: Option<shortcuts::Capture>,
     capture_live: u16,
+    /// Since when L3 + R3 are held together on one pad, and whether that hold already fired.
+    sticks_since: Option<Duration>,
+    sticks_fired: bool,
 }
+
+/// How long L3 + R3 are held to make the window in front full screen.
+pub const FULLSCREEN_HOLD: Duration = Duration::from_secs(5);
 
 impl Pads {
     pub fn new(shared: Shared) -> Self {
-        Self { shared, pads: HashMap::new(), trackers: Default::default(), clock: Instant::now(), task_view: None, mouse: MouseRun::new(), capture: None, capture_live: 0 }
+        Self { shared, pads: HashMap::new(), trackers: Default::default(), clock: Instant::now(), task_view: None, mouse: MouseRun::new(), capture: None, capture_live: 0, sticks_since: None, sticks_fired: false }
     }
 
     pub fn added(&mut self, id: JoystickId, playstation: bool) { self.pads.insert(id, Pad { playstation, ..Default::default() }); }
@@ -465,6 +473,10 @@ impl Pads {
                 let down = matches!(e, Event::GamepadButtonDown { .. });
                 if let (Some(pad), Some(b)) = (self.pads.get_mut(&which), pad_button(button)) {
                     if down { pad.buttons |= b.bit() } else { pad.buttons &= !b.bit() }
+                }
+                let stick = match button { sdl3::gamepad::Button::LeftStick => 1, sdl3::gamepad::Button::RightStick => 2, _ => 0 };
+                if let (Some(pad), true) = (self.pads.get_mut(&which), stick != 0) {
+                    if down { pad.sticks |= stick } else { pad.sticks &= !stick }
                 }
             }
             Event::GamepadAxisMotion { which, axis, value, .. } => {
@@ -494,7 +506,7 @@ impl Pads {
     /// thread can look less often and the PC sleeps more.
     pub fn busy(&self) -> bool {
         let off = |v: (f64, f64)| v.0.abs() > 0.12 || v.1.abs() > 0.12;
-        self.task_view.is_some() || self.shared.get().capturing || self.pads.values().any(|p| p.buttons != 0 || off(p.left) || off(p.right))
+        self.task_view.is_some() || self.shared.get().capturing || self.pads.values().any(|p| p.buttons != 0 || p.sticks != 0 || off(p.left) || off(p.right))
             || cm_platform::hid_win::home_held().contains(&true)
     }
 
@@ -508,6 +520,7 @@ impl Pads {
         self.capture = None;
         if self.shared.take_task_view_request() && self.task_view.is_none() { self.toggle_task_view(&state); }
         self.shortcuts(&state, now, send);
+        self.fullscreen_hold(now, send);
         self.drive_task_view();
         self.mouse(&state, now);
     }
@@ -550,6 +563,20 @@ impl Pads {
                 Slot::TaskView => self.toggle_task_view(s),
                 Slot::Home | Slot::Exit => send(Input::Shortcut(slot)),
             }
+        }
+    }
+
+    /// L3 + R3 held together on one pad for `FULLSCREEN_HOLD`: once per hold.
+    fn fullscreen_hold(&mut self, now: Duration, send: &dyn Fn(Input)) {
+        if !self.pads.values().any(|p| p.sticks == 3) {
+            self.sticks_since = None;
+            self.sticks_fired = false;
+            return;
+        }
+        let since = *self.sticks_since.get_or_insert(now);
+        if !self.sticks_fired && now.saturating_sub(since) >= FULLSCREEN_HOLD {
+            self.sticks_fired = true;
+            send(Input::FullscreenHeld);
         }
     }
 

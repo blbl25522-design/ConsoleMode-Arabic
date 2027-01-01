@@ -43,6 +43,8 @@ pub mod fse_win;
 #[cfg(windows)]
 pub mod pad_win;
 #[cfg(windows)]
+pub mod window_tools;
+#[cfg(windows)]
 pub mod hid_win;
 #[cfg(windows)]
 pub mod helper_apps;

@@ -69,9 +69,9 @@ impl FseReadiness {
 // card menu items: 0 Jogar · 1..=4 options · 5 Mover · 6 Fixar · 7 Esconder
 const MENU_ITEMS: usize = 8;
 
-pub(crate) const GUIDE: [(char, &str); 8] = [
+pub(crate) const GUIDE: [(char, &str); 9] = [
     (glyph::PLAY_ARROW, "Voltar ao jogo"), (glyph::SELECT_WINDOW, "Janelas"), (glyph::TV, "Tela"), (glyph::VOLUME_UP, "Volume"),
-    (glyph::SPEED, "FPS"), (glyph::SCREENSHOT_MONITOR, "Visão de tarefas"), (glyph::APPS, "Apps"), (glyph::POWER, "Encerrar sessão"),
+    (glyph::SPEED, "FPS"), (glyph::SCREENSHOT_MONITOR, "Visão de tarefas"), (glyph::APPS, "Apps"), (glyph::GAMEPAD, "PadSwitch"), (glyph::POWER, "Encerrar sessão"),
 ];
 pub(crate) const GUIDE_WINDOWS: usize = 1;
 pub(crate) const GUIDE_SCREEN: usize = 2;
@@ -79,6 +79,7 @@ pub(crate) const GUIDE_VOLUME: usize = 3;
 pub(crate) const GUIDE_FPS: usize = 4;
 pub(crate) const GUIDE_TASK_VIEW: usize = 5;
 pub(crate) const GUIDE_APPS: usize = 6;
+pub(crate) const GUIDE_PADSWITCH: usize = 7;
 const FPS_STEPS: [u32; 5] = [0, 30, 60, 120, 144];
 
 impl Console {
@@ -119,6 +120,30 @@ impl Console {
                 (t("Tela").into(), rows)
             }
             GUIDE_APPS => (t("Apps").into(), vec![self.helper_panel(ui, cx)]),
+            GUIDE_PADSWITCH => {
+                let rows = if let Some((picked, total)) = self.ps_picking {
+                    vec![
+                        row(0, crate::i18n::tf(crate::padswitch::PICK_NOW, &[&(picked + 1)]), value(format!("{picked}/{total}")), true).into_any_element(),
+                        row(1, t(crate::padswitch::PICK_HINT).into(), div().into_any_element(), false).text_color(color::mute()).into_any_element(),
+                    ]
+                } else {
+                    // at most 6 rows, the chosen one kept in view
+                    const SHOWN: usize = 6;
+                    let start = self.guide_row.saturating_sub(SHOWN - 1).min(self.ps_rows.len().saturating_sub(SHOWN));
+                    self.ps_rows.iter().enumerate().skip(start).take(SHOWN).map(|(i, r)| {
+                        let right = match &r.value {
+                            crate::padswitch::GuideValue::Text(s) => value(s.clone()),
+                            crate::padswitch::GuideValue::Toggle(on) => ui.toggle(*on).into_any_element(),
+                            crate::padswitch::GuideValue::None => div().into_any_element(),
+                        };
+                        let el = row(i, r.label.clone(), right, i == self.guide_row)
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| { this.guide_row = i; this.padswitch_guide_press(crate::input::Pad::A, cx); cx.notify(); }));
+                        if r.active() { el.into_any_element() } else { el.text_color(color::mute()).into_any_element() }
+                    }).collect()
+                };
+                ("PadSwitch".into(), rows)
+            }
             GUIDE_FPS => (t("Limite de FPS").into(), vec![
                 row(0, t("Agora").into(), value(if self.session_fps == 0 { t("Sem limite").into() } else { format!("{} FPS", self.session_fps) }), true).into_any_element(),
                 row(1, t("Precisa do RivaTuner (RTSS) instalado").into(), div().into_any_element(), false).text_color(color::mute()).into_any_element(),
@@ -319,6 +344,8 @@ impl Console {
                     self.sounds.play(Sound::Back);
                 }
                 Pad::X if self.windows_focused => self.close_listed_window(cx),
+                _ if sel == GUIDE_PADSWITCH && self.ps_picking.is_some() => { self.padswitch_guide_press(p, cx); }
+                Pad::Up | Pad::Down | Pad::A if sel == GUIDE_PADSWITCH => { self.padswitch_guide_press(p, cx); }
                 Pad::Y if !self.windows_focused => self.start_guide_tour(false, cx),
                 Pad::Left if sel > 0 => self.guide_select(sel - 1),
                 Pad::Right if sel + 1 < GUIDE.len() => self.guide_select(sel + 1),
@@ -530,11 +557,13 @@ impl Console {
         self.windows_focused = false;
         self.vol_anim += 1;
         self.guide_row = 0;
+        self.force_close_ready = None;
         self.live_thumbs.borrow_mut().clear();
         match sel {
             GUIDE_WINDOWS => { self.guide_windows = cm_platform::session_menu_win::list_windows(); self.show_live_thumbs(); }
             GUIDE_VOLUME => { if let Some(v) = cm_platform::session_menu_win::volume() { self.volume = v; } }
             GUIDE_APPS => self.refresh_helper_rows(),
+            GUIDE_PADSWITCH => { self.ps_picking = None; self.refresh_padswitch_guide(); }
             _ => {}
         }
         self.sounds.play(Sound::Move);
@@ -569,10 +598,26 @@ impl Console {
 
     fn close_listed_window(&mut self, cx: &mut Context<Self>) {
         if let Some(w) = self.guide_windows.get(self.guide_row) {
-            cm_platform::session_menu_win::request_close(w.hwnd);
+            let hwnd = w.hwnd;
+            // X once: "close", like its X button. X again on the same window: its program ends (a game that hangs)
+            let forced = self.force_close_ready == Some(hwnd);
+            if forced {
+                self.force_close_ready = None;
+                let how = cm_platform::window_tools::force_close(hwnd);
+                crate::startup_log(&format!("Janelas: fechamento forçado de {} ({how:?})", w.process));
+                match how {
+                    cm_platform::window_tools::Ended::Now => {}
+                    cm_platform::window_tools::Ended::AskedAdmin => self.show_toast(t("Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo."), cx),
+                    cm_platform::window_tools::Ended::Refused => self.show_toast(t("Não foi possível encerrar este programa."), cx),
+                }
+            } else {
+                cm_platform::session_menu_win::request_close(hwnd);
+                self.force_close_ready = Some(hwnd);
+                self.show_toast(t("Se não fechar, aperte X de novo para forçar."), cx);
+            }
             self.sounds.play(Sound::Back);
             cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(Duration::from_millis(250)).await;
+                cx.background_executor().timer(Duration::from_millis(if forced { 700 } else { 250 })).await;
                 let _ = this.update(cx, |this, cx| {
                     if this.view != (View::Guide { sel: GUIDE_WINDOWS }) || this.guide_tour.is_some() { return; }
                     let selected = this.guide_windows.get(this.guide_row).map(|w| w.hwnd);
@@ -636,7 +681,7 @@ impl Console {
         self.dismiss_overlay(false, None, cx);
     }
 
-    fn dismiss_overlay(&mut self, returning_to_desktop: bool, target_window: Option<isize>, cx: &mut Context<Self>) {
+    pub(crate) fn dismiss_overlay(&mut self, returning_to_desktop: bool, target_window: Option<isize>, cx: &mut Context<Self>) {
         let old = self.view;
         self.view = View::Home;
         if matches!(old, View::Guide { .. }) {
@@ -734,6 +779,7 @@ impl Console {
         }
         self.app_in_front = true;
         self.windows_focused = false;
+        self.force_close_ready = None;
         self.live_thumbs.borrow_mut().clear();
         self.view = View::Guide { sel: 0 };
         self.exiting = None;
@@ -1278,7 +1324,8 @@ impl Console {
             View::CardMenu { .. } => (vec![(Pad::B, Glyph::Text("B"), t("Fechar"))], vec![(Pad::A, Glyph::Text("A"), t("Selecionar"))]),
             View::Moving => (vec![(Pad::B, Glyph::Text("B"), t("Concluir"))], vec![(Pad::Left, Glyph::Icon(glyph::SWAP_HORIZ), t("Mover"))]),
             View::Guide { .. } if self.guide_tour.is_some() => (vec![], vec![]),
-            View::Guide { .. } if self.windows_focused => (vec![(Pad::B, Glyph::Text("B"), t("Voltar"))], vec![(Pad::X, Glyph::Text("X"), t("Fechar janela")), (Pad::A, Glyph::Text("A"), t("Ir para a janela"))]),
+            View::Guide { .. } if self.windows_focused => (vec![(Pad::B, Glyph::Text("B"), t("Voltar"))], vec![(Pad::X, Glyph::Text("X"),
+                if self.force_close_ready.is_some() && self.force_close_ready == self.guide_windows.get(self.guide_row).map(|w| w.hwnd) { t("Forçar o fechamento") } else { t("Fechar janela") }), (Pad::A, Glyph::Text("A"), t("Ir para a janela"))]),
             View::Guide { sel } => (
                 vec![(Pad::B, Glyph::Text("B"), t("Fechar")), (Pad::Y, Glyph::Text("Y"), t("Tour"))],
                 match sel {
@@ -1289,6 +1336,8 @@ impl Console {
                     GUIDE_SCREEN if !self.screen_toggles().is_empty() => vec![(Pad::A, Glyph::Text("A"), t("Mudar"))],
                     GUIDE_SCREEN => vec![],
                     GUIDE_APPS => vec![(Pad::Up, Glyph::Icon(glyph::APPS), t("Escolher app")), (Pad::A, Glyph::Text("A"), t("Abrir"))],
+                    GUIDE_PADSWITCH if self.ps_picking.is_some() => vec![],
+                    GUIDE_PADSWITCH => vec![(Pad::Up, Glyph::Icon(glyph::GAMEPAD), t("Escolher")), (Pad::A, Glyph::Text("A"), t("Mudar"))],
                     _ => vec![(Pad::A, Glyph::Text("A"), t("Selecionar"))],
                 },
             ),

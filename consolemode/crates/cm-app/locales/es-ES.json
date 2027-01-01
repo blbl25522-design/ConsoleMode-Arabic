@@ -479,5 +479,17 @@
   "Não pode ser convertido": "No se puede convertir",
   "Original": "Original",
   "Desligada": "Apagada",
-  "A do próprio controle": "La del propio mando"
+  "A do próprio controle": "La del propio mando",
+  "Ordem dos jogadores": "Orden de los jugadores",
+  "Calibragem e botões": "Calibración y botones",
+  "Abre o PadSwitch": "Abre PadSwitch",
+  "Jogador {0}: aperte A no seu controle": "Jugador {0}: pulsa A en tu mando",
+  "Os jogadores apertam A, um de cada vez. B termina.": "Los jugadores pulsan A, de uno en uno. B termina.",
+  "Ordem dos jogadores salva": "Orden de los jugadores guardado",
+  "Escolher": "Elegir",
+  "PadSwitch": "PadSwitch",
+  "Forçar o fechamento": "Forzar el cierre",
+  "Se não fechar, aperte X de novo para forçar.": "Si no se cierra, pulsa X de nuevo para forzarlo.",
+  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "Este programa se ejecuta como administrador: confirma el aviso de Windows para cerrarlo.",
+  "Não foi possível encerrar este programa.": "No se pudo cerrar este programa."
 }

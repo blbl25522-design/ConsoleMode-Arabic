@@ -149,6 +149,10 @@ fn main() {
             })
             .expect("open window");
         startup_log(&format!("window opened at {:?}", t0.elapsed()));
+        // full screen from the start (`--windowed` keeps a window); entered after opening, so leaving it (L3 + R3) goes back to a window
+        if windowed && at.is_none() && !args.iter().any(|a| a == "--windowed") {
+            let _ = window.update(cx, |_, w, _| if !w.is_fullscreen() { w.toggle_fullscreen() });
+        }
         if !shell_hidden { cx.activate(true); }
 
         let console = window.update(cx, |_, _, cx| cx.entity()).expect("console");
@@ -197,6 +201,16 @@ fn main() {
                             }
                         });
                     }
+                    input::Input::FullscreenHeld => {
+                        // L3 + R3 for 5 s: Console Mode itself, or the window in front, full screen (or back)
+                        if cm_platform::pad_win::app_is_foreground() {
+                            if let Some(w) = w { let _ = cx.update_window(w, |_, win, _| win.toggle_fullscreen()); }
+                            startup_log("Controle: L3 + R3 (tela cheia do Console Mode)");
+                        } else {
+                            let r = cm_platform::window_tools::toggle_fullscreen(cm_platform::pad_win::foreground_window());
+                            startup_log(&format!("Controle: L3 + R3 (tela cheia da janela em frente: {r:?})"));
+                        }
+                    }
                     input::Input::Press(_) if in_session && !c.read_with(cx, |con, _| con.app_in_front) => {}
                     // hidden in the tray, or the pad is busy as a mouse or driving Task View
                     input::Input::Press(_) if !guide_open && pad_shortcuts::swallow_press(&shared, in_session) => {}
@@ -207,6 +221,18 @@ fn main() {
                     input::Input::CaptureLive(mask) => c.update(cx, |con, cx| con.capture_live(mask, cx)),
                     input::Input::Captured(mask) => c.update(cx, |con, cx| con.capture_done(mask, cx)),
                 });
+            }
+        }).detach();
+        // PadSwitch: the real controllers for this app, and its virtual ones at rest while the session menu is open
+        let c2 = console.clone();
+        cx.spawn(async move |cx| {
+            let mut n = 0u32;
+            loop {
+                cx.background_executor().timer(Duration::from_millis(400)).await;
+                let guide = c2.read_with(cx, |con, _| matches!(con.view, home::View::Guide { .. }));
+                padswitch::mute_tick(guide && input::real_pads_in_use());
+                if n % 12 == 0 { cx.background_executor().spawn(async { padswitch::companion_tick() }).await; }
+                n = n.wrapping_add(1);
             }
         }).detach();
         cx.spawn(async move |cx| loop {

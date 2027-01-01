@@ -493,5 +493,17 @@
   "Não pode ser convertido": "لا يمكن تحويلها",
   "Original": "الأصلية",
   "Desligada": "مطفأة",
-  "A do próprio controle": "الإضاءة الخاصة باليد"
+  "A do próprio controle": "الإضاءة الخاصة باليد",
+  "Ordem dos jogadores": "ترتيب اللاعبين",
+  "Calibragem e botões": "المعايرة والأزرار",
+  "Abre o PadSwitch": "يفتح PadSwitch",
+  "Jogador {0}: aperte A no seu controle": "اللاعب {0}: اضغط A على يدك",
+  "Os jogadores apertam A, um de cada vez. B termina.": "يضغط كل لاعب A بدوره. B للإنهاء.",
+  "Ordem dos jogadores salva": "تم حفظ ترتيب اللاعبين",
+  "Escolher": "اختيار",
+  "PadSwitch": "PadSwitch",
+  "Forçar o fechamento": "إغلاق بالقوة",
+  "Se não fechar, aperte X de novo para forçar.": "إذا لم تُغلق، اضغط X مرة أخرى لإغلاقها بالقوة.",
+  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "هذا البرنامج يعمل كمسؤول: وافق على تنبيه ويندوز لإنهائه.",
+  "Não foi possível encerrar este programa.": "تعذّر إنهاء هذا البرنامج."
 }

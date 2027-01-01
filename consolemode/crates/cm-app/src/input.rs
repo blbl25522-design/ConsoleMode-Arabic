@@ -1,7 +1,7 @@
 //! Controllers through SDL3 (Xbox and PlayStation, also while another app has the focus).
 //! Runs on its own thread and hands the UI simple presses.
 
-use std::time::{Duration, Instant};
+use std::{sync::atomic::{AtomicBool, Ordering}, time::{Duration, Instant}};
 
 use futures::channel::mpsc;
 
@@ -14,6 +14,8 @@ pub enum Input {
     /// The session menu shortcut was held: ☰ for HOLD, or the combo picked in Sistema → Atalhos
     /// (the session menu over a game; a quick press stays the game's own).
     MenuHeld,
+    /// L3 + R3 held for 5 s on one pad: the window in front goes full screen (or back).
+    FullscreenHeld,
     /// Home or Exit shortcut held (see pad_shortcuts).
     Shortcut(cm_core::shortcuts::Slot),
     /// A controller was plugged in (or woke up), as opposed to `Controller`, which also reports removals.
@@ -50,6 +52,20 @@ fn describe(p: &sdl3::gamepad::Gamepad) -> Option<PadInfo> {
     Some(PadInfo { id: p.id().ok()?.to_string(), name: friendly_name(p), kind, vendor: p.vendor_id(), product: p.product_id() })
 }
 
+/// PadSwitch shows this app the real controllers (HidHide lets it read them): the virtual copies
+/// PadSwitch makes for games are then left alone here, and PadSwitch can keep them at rest while
+/// the session menu is open, so the game behind does not move with it.
+static REAL_PADS_ALLOWED: AtomicBool = AtomicBool::new(false);
+/// At least one real controller is read now, with its virtual copies ignored.
+static REAL_PADS_IN_USE: AtomicBool = AtomicBool::new(false);
+/// Look for controllers again (Windows sends nothing when HidHide starts showing them).
+static RESCAN: AtomicBool = AtomicBool::new(false);
+
+pub fn allow_real_pads(on: bool) {
+    if REAL_PADS_ALLOWED.swap(on, Ordering::Relaxed) != on { RESCAN.store(true, Ordering::Relaxed); }
+}
+pub fn real_pads_in_use() -> bool { REAL_PADS_IN_USE.load(Ordering::Relaxed) }
+
 /// How often the batteries are read (1.7: every half a minute, never on the input path).
 const BATTERY_EVERY: Duration = Duration::from_secs(30);
 
@@ -59,7 +75,10 @@ pub fn spawn(shared: crate::pad_shortcuts::Shared) -> mpsc::UnboundedReceiver<In
         let t_init = Instant::now();
         sdl3::hint::set("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
         let Ok(sdl) = sdl3::init() else { eprintln!("SDL init failed"); return };
-        let Ok(gc) = sdl.gamepad() else { eprintln!("SDL gamepad failed"); return };
+        let Ok(mut gc) = sdl.gamepad() else { eprintln!("SDL gamepad failed"); return };
+        // pads made by ViGEmBus, and the real ones
+        let mut virtual_pads: std::collections::HashSet<sdl3::joystick::JoystickId> = Default::default();
+        let mut real_pads: std::collections::HashSet<sdl3::joystick::JoystickId> = Default::default();
         let Ok(mut pump) = sdl.event_pump() else { return };
         let mut open: Vec<sdl3::gamepad::Gamepad> = Vec::new();
         let debug = std::env::var_os("CM2_DEBUG_INPUT").is_some();
@@ -74,8 +93,27 @@ pub fn spawn(shared: crate::pad_shortcuts::Shared) -> mpsc::UnboundedReceiver<In
         let mut battery_due = Instant::now();
         let mut last_input = Instant::now();
         loop {
+            if RESCAN.swap(false, Ordering::Relaxed) {
+                // every controller closed and SDL's controllers started again: it lists them afresh
+                for p in &open { if let Ok(id) = p.id() { pads.removed(id); } }
+                open.clear();
+                PADS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                virtual_pads.clear();
+                real_pads.clear();
+                drop(gc);
+                match sdl.gamepad() { Ok(g) => gc = g, Err(_) => return }
+                crate::startup_log("Controles: procurando de novo");
+            }
+            let ignore_virtual = REAL_PADS_ALLOWED.load(Ordering::Relaxed) && !real_pads.is_empty();
+            REAL_PADS_IN_USE.store(ignore_virtual, Ordering::Relaxed);
             let mut had_event = false;
             for e in pump.poll_iter() {
+                // a virtual copy made for games: the real controller it copies is read instead
+                let from = match &e {
+                    sdl3::event::Event::GamepadButtonDown { which, .. } | sdl3::event::Event::GamepadButtonUp { which, .. } | sdl3::event::Event::GamepadAxisMotion { which, .. } => Some(*which),
+                    _ => None,
+                };
+                if ignore_virtual && from.is_some_and(|w| virtual_pads.contains(&w)) { continue; }
                 // a press, or a stick pushed past its rest (a resting stick may still jitter)
                 had_event |= match &e {
                     sdl3::event::Event::GamepadButtonDown { .. } | sdl3::event::Event::GamepadButtonUp { .. } => true,
@@ -88,6 +126,9 @@ pub fn spawn(shared: crate::pad_shortcuts::Shared) -> mpsc::UnboundedReceiver<In
                 match e {
                     Event::GamepadAdded { which, .. } => {
                         if let Ok(p) = gc.open(which) {
+                            let made = p.path().is_some_and(|path| cm_platform::hid_win::is_virtual_pad(&path));
+                            if made { virtual_pads.insert(which); } else { real_pads.insert(which); }
+                            crate::startup_log(&format!("Controle: {} ({})", friendly_name(&p), if made { "virtual" } else { "real" }));
                             pads.added(which, crate::pad_shortcuts::is_playstation(&p));
                             send(Input::Controller(Some(friendly_name(&p))));
                             send(Input::Connected);
@@ -101,6 +142,8 @@ pub fn spawn(shared: crate::pad_shortcuts::Shared) -> mpsc::UnboundedReceiver<In
                     }
                     Event::GamepadRemoved { which, .. } => {
                         pads.removed(which);
+                        virtual_pads.remove(&which);
+                        real_pads.remove(&which);
                         open.retain(|p| p.id().ok() != Some(which));
                         PADS.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| p.id != which.to_string());
                         send(Input::Controller(open.last().map(friendly_name)));

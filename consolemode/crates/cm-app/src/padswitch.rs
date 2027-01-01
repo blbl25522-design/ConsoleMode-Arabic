@@ -41,6 +41,13 @@ const PAD_ROWS: [&str; 3] = [PAD_TYPE, PAD_RUMBLE, PAD_LIGHT];
 const MODES: [&str; 3] = ["Original", "Xbox", "Ps4"];
 const RUMBLE: [i32; 5] = [0, 25, 50, 75, 100];
 const LIGHT: [i32; 5] = [-1, 0, 25, 50, 100];
+const ORDER_ROW: &str = n("Ordem dos jogadores");
+const ORDER_GO: &str = n("Começar");
+const SETTINGS_ROW: &str = n("Calibragem e botões");
+const SETTINGS_GO: &str = n("Abre o PadSwitch");
+pub const PICK_NOW: &str = n("Jogador {0}: aperte A no seu controle");
+pub const PICK_HINT: &str = n("Os jogadores apertam A, um de cada vez. B termina.");
+const PICK_DONE: &str = n("Ordem dos jogadores salva");
 const RELEASES: &str = "https://github.com/blbl25522-design/PadSwitch/releases/latest";
 /// PadSwitch's ready-made profiles, by id.
 const BUILT_INS: [(&str, &str); 4] = [
@@ -58,7 +65,77 @@ static PAD_SECTIONS: Mutex<Vec<(&'static str, String)>> = Mutex::new(Vec::new())
 #[derive(Debug, PartialEq)]
 pub struct PadLine { key: String, mode: usize, can_convert: bool, rumble: i32, light: i32, has_light: bool, battery: String, name: String }
 
-struct State { exe: Option<String>, running: bool, profile: String, hide: bool, hidhide: bool, startup: bool, custom: Vec<String>, pads: Vec<PadLine> }
+struct State { exe: Option<String>, running: bool, profile: String, hide: bool, hidhide: bool, startup: bool, custom: Vec<String>, pads: Vec<PadLine>, picking: Option<(usize, usize)>, companions: Vec<String> }
+
+/// The value shown on the right of a row of the PadSwitch panel in the session menu.
+#[derive(Clone, Debug, PartialEq)]
+pub enum GuideValue { Text(String), Toggle(bool), None }
+
+/// What A does on a row of that panel.
+#[derive(Clone, Debug, PartialEq)]
+enum GuideAct { Nothing, Send(String), Order, Open }
+
+/// One row of the PadSwitch panel in the session menu (☰ held).
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuideRow { pub label: String, pub value: GuideValue, act: GuideAct }
+
+impl GuideRow {
+    pub fn active(&self) -> bool { self.act != GuideAct::Nothing }
+}
+
+/// `picking=2/4` in the status file: players picked so far, pads connected.
+fn picking(text: &str) -> Option<(usize, usize)> {
+    let v = field(text, "picking=")?;
+    let (a, b) = v.split_once('/')?;
+    Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
+}
+
+/// The panel's rows: profile, hiding, player order, then each controller (type, rumble, light), then the window.
+fn guide_rows(s: &State) -> Vec<GuideRow> {
+    let row = |label: String, value: GuideValue, act: GuideAct| GuideRow { label, value, act };
+    if s.exe.is_none() { return vec![row(t(NOT_FOUND).into(), GuideValue::Text(t(DOWNLOAD).into()), GuideAct::Send(String::new()))]; }
+    let mut rows = Vec::new();
+    // profile: A goes to the next one (PadSwitch's own, then the ones saved in it)
+    let mut ids: Vec<(String, String)> = BUILT_INS.iter().map(|(id, l)| (id.to_string(), t(l).to_string())).collect();
+    ids.extend(s.custom.iter().map(|c| (c.clone(), c.clone())));
+    let at = ids.iter().position(|(id, _)| *id == s.profile);
+    let shown = at.map(|i| ids[i].1.clone()).unwrap_or_else(|| t(CUSTOM).into());
+    let next = &ids[at.map_or(0, |i| (i + 1) % ids.len())].0;
+    rows.push(row(t(TYPE_ROW).into(), GuideValue::Text(shown), GuideAct::Send(format!("--profile \"{}\"", next.replace('"', "")))));
+    if s.hidhide {
+        rows.push(row(t(HIDE_ROW).into(), GuideValue::Toggle(s.hide), GuideAct::Send(format!("--hide {}", if s.hide { "off" } else { "on" }))));
+    } else {
+        rows.push(row(t(HIDE_ROW).into(), GuideValue::Text(t(NEEDS_HIDHIDE).into()), GuideAct::Nothing));
+    }
+    if !s.running {
+        rows.push(row(t(CLOSED).into(), GuideValue::None, GuideAct::Nothing));
+    } else if s.pads.is_empty() {
+        rows.push(row(t(NO_PADS).into(), GuideValue::None, GuideAct::Nothing));
+    } else {
+        rows.push(row(t(ORDER_ROW).into(), GuideValue::Text(t(ORDER_GO).into()), GuideAct::Order));
+    }
+    for (i, p) in s.pads.iter().enumerate() {
+        let key = p.key.replace('"', "");
+        let name = if p.name.is_empty() { t(NO_PADS_ROW).to_string() } else { p.name.clone() };
+        let label = if p.battery.is_empty() { format!("{}. {name}", i + 1) } else { format!("{}. {name} · {}", i + 1, p.battery) };
+        if p.can_convert {
+            let mode = [t(ORIGINAL), "Xbox", "PS4"][p.mode.min(2)].to_string();
+            rows.push(row(label, GuideValue::Text(mode), GuideAct::Send(format!("--mode {} \"{key}\"", MODES[(p.mode + 1) % 3]))));
+        } else {
+            rows.push(row(label, GuideValue::Text(t(CANNOT_CONVERT).into()), GuideAct::Nothing));
+        }
+        let r = nearest(&RUMBLE, p.rumble);
+        let rumble = if RUMBLE[r] == 0 { t(OFF).to_string() } else { format!("{}%", RUMBLE[r]) };
+        rows.push(row(format!("{}. {}", i + 1, t(PAD_RUMBLE)), GuideValue::Text(rumble), GuideAct::Send(format!("--rumble {} \"{key}\"", RUMBLE[(r + 1) % RUMBLE.len()]))));
+        if p.has_light {
+            let l = nearest(&LIGHT, p.light);
+            let light = match LIGHT[l] { -1 => t(OWN_LIGHT).to_string(), 0 => t(OFF).to_string(), v => format!("{v}%") };
+            rows.push(row(format!("{}. {}", i + 1, t(PAD_LIGHT)), GuideValue::Text(light), GuideAct::Send(format!("--light {} \"{key}\"", LIGHT[(l + 1) % LIGHT.len()]))));
+        }
+    }
+    rows.push(row(t(SETTINGS_ROW).into(), GuideValue::Text(t(SETTINGS_GO).into()), GuideAct::Open));
+    rows
+}
 
 fn folder() -> Option<PathBuf> { std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("PadSwitch")) }
 
@@ -120,6 +197,8 @@ fn read() -> State {
         startup: field(&status, "startup=").as_deref() == Some("1"),
         custom: custom_profiles(&text("profiles.txt")),
         pads: if running { pad_lines(&status) } else { Vec::new() },
+        picking: if running { picking(&status) } else { None },
+        companions: if running { status.lines().filter_map(|l| l.strip_prefix("companion=")).map(|c| c.trim().to_string()).collect() } else { Vec::new() },
     }
 }
 
@@ -218,6 +297,151 @@ impl Console {
     }
 }
 
+/// `--companion` went to the PadSwitch running now (sent once per PadSwitch run).
+static COMPANION_ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// mute.txt is being kept fresh.
+static MUTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Every few seconds: while PadSwitch hides the real controllers from games, it is asked to show them
+/// to this app (HidHide's list of allowed programs); once it does, the controllers are read from them.
+pub fn companion_tick() {
+    use std::sync::atomic::Ordering;
+    let s = read();
+    let own = std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let allowed = s.running && s.hide && !own.is_empty() && s.companions.iter().any(|c| c.eq_ignore_ascii_case(&own));
+    crate::input::allow_real_pads(allowed);
+    if !s.running { COMPANION_ASKED.store(false, Ordering::Relaxed); return; }
+    if s.hide && !allowed && !own.is_empty() && !COMPANION_ASKED.swap(true, Ordering::Relaxed) {
+        if let Some(exe) = s.exe {
+            let args = format!("--companion \"{}\"", own.replace('"', ""));
+            if cm_platform::launch::start_exe(&exe, &args).is_some() { crate::startup_log(&format!("PadSwitch: {args}")); }
+        }
+    }
+}
+
+/// While the session menu is open (and the real controllers are read here), PadSwitch keeps its
+/// virtual pads at rest: the game behind does not move with the menu. A file touched twice a
+/// second; PadSwitch lets go by itself 1.5 s after the last touch (this app closed or crashed).
+pub fn mute_tick(on: bool) {
+    use std::sync::atomic::Ordering;
+    let Some(file) = folder().map(|d| d.join("mute.txt")) else { return };
+    if on {
+        let _ = std::fs::write(&file, "1");
+        if !MUTING.swap(true, Ordering::Relaxed) { crate::startup_log("PadSwitch: controles virtuais em repouso (menu aberto)"); }
+    } else if MUTING.swap(false, Ordering::Relaxed) {
+        let _ = std::fs::remove_file(&file);
+    }
+}
+
+impl Console {
+    /// The PadSwitch panel of the session menu got focus, or a command went through: its rows, fresh.
+    pub(crate) fn refresh_padswitch_guide(&mut self) {
+        self.ps_rows = guide_rows(&read());
+        if self.ps_picking.is_none() { self.guide_row = self.guide_row.min(self.ps_rows.len().saturating_sub(1)); }
+    }
+
+    /// Tells the open PadSwitch (or starts it in the tray); both PadSwitch views are read again a moment later.
+    fn padswitch_send(&mut self, args: &str, cx: &mut Context<Self>) -> bool {
+        let Some(exe) = read().exe else {
+            cm_platform::launch::open(RELEASES);
+            return false;
+        };
+        if cm_platform::launch::start_exe(&exe, args).is_none() {
+            self.show_toast(t("Não foi possível abrir o PadSwitch"), cx);
+            return false;
+        }
+        crate::startup_log(&format!("PadSwitch: {args}"));
+        cx.spawn(async move |this, cx| {
+            for wait in [500, 1200] {
+                cx.background_executor().timer(Duration::from_millis(wait)).await;
+                let _ = this.update(cx, |c, cx| { c.refresh_padswitch(); c.refresh_padswitch_guide(); cx.notify(); });
+            }
+        }).detach();
+        true
+    }
+
+    /// A button on the PadSwitch panel: ↑↓ pick a row, A changes it. While players pick their order
+    /// the pads belong to PadSwitch (A is theirs), and B ends it. False: not this panel's button.
+    pub(crate) fn padswitch_guide_press(&mut self, p: crate::input::Pad, cx: &mut Context<Self>) -> bool {
+        use crate::input::Pad;
+        if self.ps_picking.is_some() {
+            if p == Pad::B {
+                self.padswitch_send("--order-stop", cx);
+                self.ps_picking = None;
+                self.sounds.play(crate::sound::Sound::Back);
+            }
+            return true;
+        }
+        let n = self.ps_rows.len();
+        match p {
+            Pad::Up | Pad::Down if n > 0 => {
+                self.guide_row = if p == Pad::Up { (self.guide_row + n - 1) % n } else { (self.guide_row + 1) % n };
+                self.sounds.play(crate::sound::Sound::Move);
+                true
+            }
+            Pad::A => {
+                let Some(act) = self.ps_rows.get(self.guide_row).map(|r| r.act.clone()) else { return true };
+                match act {
+                    GuideAct::Nothing => return true,
+                    GuideAct::Send(args) if args.is_empty() => { cm_platform::launch::open(RELEASES); }
+                    GuideAct::Send(args) => { self.padswitch_send(&args, cx); }
+                    GuideAct::Order => {
+                        if self.padswitch_send("--order", cx) { self.watch_order(cx); }
+                    }
+                    GuideAct::Open => {
+                        // PadSwitch's window (calibration, buttons, new profiles) in front; the menu steps aside
+                        if self.padswitch_send("--show", cx) {
+                            cx.spawn(async move |this, cx| {
+                                let mut found = None;
+                                for _ in 0..10 {
+                                    cx.background_executor().timer(Duration::from_millis(200)).await;
+                                    found = cm_platform::session_menu_win::list_windows().into_iter()
+                                        .find(|w| w.exe.as_deref().is_some_and(|e| e.to_ascii_lowercase().ends_with("\\padswitch.exe")))
+                                        .map(|w| w.hwnd);
+                                    if found.is_some() { break; }
+                                }
+                                let _ = this.update(cx, |c, cx| if matches!(c.view, crate::home::View::Guide { .. }) { c.dismiss_overlay(false, found, cx) });
+                            }).detach();
+                        }
+                    }
+                }
+                self.sounds.play(crate::sound::Sound::Confirm);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Player order: the panel follows PadSwitch ("player N, press A") until every pad was picked.
+    fn watch_order(&mut self, cx: &mut Context<Self>) {
+        self.ps_picking = Some((0, read().pads.len()));
+        cx.spawn(async move |this, cx| {
+            let mut seen = false;
+            for step in 0..600u32 {
+                cx.background_executor().timer(Duration::from_millis(250)).await;
+                let now = read().picking;
+                seen |= now.is_some();
+                let go_on = this.update(cx, |c, cx| {
+                    if c.ps_picking.is_none() { return false; }
+                    match now {
+                        Some(p) => { c.ps_picking = Some(p); cx.notify(); true }
+                        // PadSwitch had not started yet: a moment more
+                        None if !seen && step < 12 => true,
+                        None => {
+                            c.ps_picking = None;
+                            if seen { c.show_toast(t(PICK_DONE), cx); c.sounds.play(crate::sound::Sound::Confirm); }
+                            c.refresh_padswitch_guide();
+                            cx.notify();
+                            false
+                        }
+                    }
+                }).unwrap_or(false);
+                if !go_on { break; }
+            }
+        }).detach();
+    }
+}
+
 fn r(title: &'static str, desc: &'static str, value: Value) -> Row { Row { title, desc, value } }
 
 #[cfg(test)]
@@ -238,5 +462,6 @@ mod tests {
         assert_eq!((pads[0].key.as_str(), pads[0].mode, pads[0].rumble, pads[0].light, pads[0].has_light), ("HID#054C", 2, 50, -1, true));
         assert_eq!((pads[1].mode, pads[1].can_convert, pads[1].name.as_str()), (1, false, "Xbox 360"));
         assert_eq!((nearest(&RUMBLE, 60), nearest(&LIGHT, -1), nearest(&LIGHT, 30)), (2, 0, 2));
+        assert_eq!((picking("picking=2/4\n"), picking("hide=1\n"), picking("picking=x/4")), (Some((2, 4)), None, None));
     }
 }

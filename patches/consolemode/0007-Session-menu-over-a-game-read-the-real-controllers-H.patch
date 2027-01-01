@@ -1,0 +1,235 @@
+From f671a05b328e0514e22179f7c535475be087b933 Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Fri, 1 Jan 2027 03:34:16 +0300
+Subject: [PATCH 7/7] Session menu over a game: read the real controllers
+ (HidHide allows Console Mode through PadSwitch), ignore PadSwitch's virtual
+ copies, and keep them at rest while the menu is open
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/cm-app/src/input.rs        | 45 +++++++++++++++++++++++++++++--
+ crates/cm-app/src/main.rs         | 12 +++++++++
+ crates/cm-app/src/padswitch.rs    | 39 ++++++++++++++++++++++++++-
+ crates/cm-platform/src/hid_win.rs | 19 +++++++++++++
+ 4 files changed, 112 insertions(+), 3 deletions(-)
+
+diff --git a/crates/cm-app/src/input.rs b/crates/cm-app/src/input.rs
+index d3507a8..f001f4b 100644
+--- a/crates/cm-app/src/input.rs
++++ b/crates/cm-app/src/input.rs
+@@ -1,7 +1,7 @@
+ //! Controllers through SDL3 (Xbox and PlayStation, also while another app has the focus).
+ //! Runs on its own thread and hands the UI simple presses.
+ 
+-use std::time::{Duration, Instant};
++use std::{sync::atomic::{AtomicBool, Ordering}, time::{Duration, Instant}};
+ 
+ use futures::channel::mpsc;
+ 
+@@ -52,6 +52,20 @@ fn describe(p: &sdl3::gamepad::Gamepad) -> Option<PadInfo> {
+     Some(PadInfo { id: p.id().ok()?.to_string(), name: friendly_name(p), kind, vendor: p.vendor_id(), product: p.product_id() })
+ }
+ 
++/// PadSwitch shows this app the real controllers (HidHide lets it read them): the virtual copies
++/// PadSwitch makes for games are then left alone here, and PadSwitch can keep them at rest while
++/// the session menu is open, so the game behind does not move with it.
++static REAL_PADS_ALLOWED: AtomicBool = AtomicBool::new(false);
++/// At least one real controller is read now, with its virtual copies ignored.
++static REAL_PADS_IN_USE: AtomicBool = AtomicBool::new(false);
++/// Look for controllers again (Windows sends nothing when HidHide starts showing them).
++static RESCAN: AtomicBool = AtomicBool::new(false);
++
++pub fn allow_real_pads(on: bool) {
++    if REAL_PADS_ALLOWED.swap(on, Ordering::Relaxed) != on { RESCAN.store(true, Ordering::Relaxed); }
++}
++pub fn real_pads_in_use() -> bool { REAL_PADS_IN_USE.load(Ordering::Relaxed) }
++
+ /// How often the batteries are read (1.7: every half a minute, never on the input path).
+ const BATTERY_EVERY: Duration = Duration::from_secs(30);
+ 
+@@ -61,7 +75,10 @@ pub fn spawn(shared: crate::pad_shortcuts::Shared) -> mpsc::UnboundedReceiver<In
+         let t_init = Instant::now();
+         sdl3::hint::set("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+         let Ok(sdl) = sdl3::init() else { eprintln!("SDL init failed"); return };
+-        let Ok(gc) = sdl.gamepad() else { eprintln!("SDL gamepad failed"); return };
++        let Ok(mut gc) = sdl.gamepad() else { eprintln!("SDL gamepad failed"); return };
++        // pads made by ViGEmBus, and the real ones
++        let mut virtual_pads: std::collections::HashSet<sdl3::joystick::JoystickId> = Default::default();
++        let mut real_pads: std::collections::HashSet<sdl3::joystick::JoystickId> = Default::default();
+         let Ok(mut pump) = sdl.event_pump() else { return };
+         let mut open: Vec<sdl3::gamepad::Gamepad> = Vec::new();
+         let debug = std::env::var_os("CM2_DEBUG_INPUT").is_some();
+@@ -76,8 +93,27 @@ pub fn spawn(shared: crate::pad_shortcuts::Shared) -> mpsc::UnboundedReceiver<In
+         let mut battery_due = Instant::now();
+         let mut last_input = Instant::now();
+         loop {
++            if RESCAN.swap(false, Ordering::Relaxed) {
++                // every controller closed and SDL's controllers started again: it lists them afresh
++                for p in &open { if let Ok(id) = p.id() { pads.removed(id); } }
++                open.clear();
++                PADS.lock().unwrap_or_else(|e| e.into_inner()).clear();
++                virtual_pads.clear();
++                real_pads.clear();
++                drop(gc);
++                match sdl.gamepad() { Ok(g) => gc = g, Err(_) => return }
++                crate::startup_log("Controles: procurando de novo");
++            }
++            let ignore_virtual = REAL_PADS_ALLOWED.load(Ordering::Relaxed) && !real_pads.is_empty();
++            REAL_PADS_IN_USE.store(ignore_virtual, Ordering::Relaxed);
+             let mut had_event = false;
+             for e in pump.poll_iter() {
++                // a virtual copy made for games: the real controller it copies is read instead
++                let from = match &e {
++                    sdl3::event::Event::GamepadButtonDown { which, .. } | sdl3::event::Event::GamepadButtonUp { which, .. } | sdl3::event::Event::GamepadAxisMotion { which, .. } => Some(*which),
++                    _ => None,
++                };
++                if ignore_virtual && from.is_some_and(|w| virtual_pads.contains(&w)) { continue; }
+                 // a press, or a stick pushed past its rest (a resting stick may still jitter)
+                 had_event |= match &e {
+                     sdl3::event::Event::GamepadButtonDown { .. } | sdl3::event::Event::GamepadButtonUp { .. } => true,
+@@ -90,6 +126,9 @@ pub fn spawn(shared: crate::pad_shortcuts::Shared) -> mpsc::UnboundedReceiver<In
+                 match e {
+                     Event::GamepadAdded { which, .. } => {
+                         if let Ok(p) = gc.open(which) {
++                            let made = p.path().is_some_and(|path| cm_platform::hid_win::is_virtual_pad(&path));
++                            if made { virtual_pads.insert(which); } else { real_pads.insert(which); }
++                            crate::startup_log(&format!("Controle: {} ({})", friendly_name(&p), if made { "virtual" } else { "real" }));
+                             pads.added(which, crate::pad_shortcuts::is_playstation(&p));
+                             send(Input::Controller(Some(friendly_name(&p))));
+                             send(Input::Connected);
+@@ -103,6 +142,8 @@ pub fn spawn(shared: crate::pad_shortcuts::Shared) -> mpsc::UnboundedReceiver<In
+                     }
+                     Event::GamepadRemoved { which, .. } => {
+                         pads.removed(which);
++                        virtual_pads.remove(&which);
++                        real_pads.remove(&which);
+                         open.retain(|p| p.id().ok() != Some(which));
+                         PADS.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| p.id != which.to_string());
+                         send(Input::Controller(open.last().map(friendly_name)));
+diff --git a/crates/cm-app/src/main.rs b/crates/cm-app/src/main.rs
+index df524bb..c5e6735 100644
+--- a/crates/cm-app/src/main.rs
++++ b/crates/cm-app/src/main.rs
+@@ -223,6 +223,18 @@ fn main() {
+                 });
+             }
+         }).detach();
++        // PadSwitch: the real controllers for this app, and its virtual ones at rest while the session menu is open
++        let c2 = console.clone();
++        cx.spawn(async move |cx| {
++            let mut n = 0u32;
++            loop {
++                cx.background_executor().timer(Duration::from_millis(400)).await;
++                let guide = c2.read_with(cx, |con, _| matches!(con.view, home::View::Guide { .. }));
++                padswitch::mute_tick(guide && input::real_pads_in_use());
++                if n % 12 == 0 { cx.background_executor().spawn(async { padswitch::companion_tick() }).await; }
++                n = n.wrapping_add(1);
++            }
++        }).detach();
+         cx.spawn(async move |cx| loop {
+             cx.background_executor().timer(Duration::from_secs(5)).await;
+             let visible = window.update(cx, |_, w, _| cm_platform::pad_win::window_visible(w)).unwrap_or(true);
+diff --git a/crates/cm-app/src/padswitch.rs b/crates/cm-app/src/padswitch.rs
+index adea610..517c916 100644
+--- a/crates/cm-app/src/padswitch.rs
++++ b/crates/cm-app/src/padswitch.rs
+@@ -65,7 +65,7 @@ static PAD_SECTIONS: Mutex<Vec<(&'static str, String)>> = Mutex::new(Vec::new())
+ #[derive(Debug, PartialEq)]
+ pub struct PadLine { key: String, mode: usize, can_convert: bool, rumble: i32, light: i32, has_light: bool, battery: String, name: String }
+ 
+-struct State { exe: Option<String>, running: bool, profile: String, hide: bool, hidhide: bool, startup: bool, custom: Vec<String>, pads: Vec<PadLine>, picking: Option<(usize, usize)> }
++struct State { exe: Option<String>, running: bool, profile: String, hide: bool, hidhide: bool, startup: bool, custom: Vec<String>, pads: Vec<PadLine>, picking: Option<(usize, usize)>, companions: Vec<String> }
+ 
+ /// The value shown on the right of a row of the PadSwitch panel in the session menu.
+ #[derive(Clone, Debug, PartialEq)]
+@@ -198,6 +198,7 @@ fn read() -> State {
+         custom: custom_profiles(&text("profiles.txt")),
+         pads: if running { pad_lines(&status) } else { Vec::new() },
+         picking: if running { picking(&status) } else { None },
++        companions: if running { status.lines().filter_map(|l| l.strip_prefix("companion=")).map(|c| c.trim().to_string()).collect() } else { Vec::new() },
+     }
+ }
+ 
+@@ -296,6 +297,42 @@ impl Console {
+     }
+ }
+ 
++/// `--companion` went to the PadSwitch running now (sent once per PadSwitch run).
++static COMPANION_ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++/// mute.txt is being kept fresh.
++static MUTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
++/// Every few seconds: while PadSwitch hides the real controllers from games, it is asked to show them
++/// to this app (HidHide's list of allowed programs); once it does, the controllers are read from them.
++pub fn companion_tick() {
++    use std::sync::atomic::Ordering;
++    let s = read();
++    let own = std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
++    let allowed = s.running && s.hide && !own.is_empty() && s.companions.iter().any(|c| c.eq_ignore_ascii_case(&own));
++    crate::input::allow_real_pads(allowed);
++    if !s.running { COMPANION_ASKED.store(false, Ordering::Relaxed); return; }
++    if s.hide && !allowed && !own.is_empty() && !COMPANION_ASKED.swap(true, Ordering::Relaxed) {
++        if let Some(exe) = s.exe {
++            let args = format!("--companion \"{}\"", own.replace('"', ""));
++            if cm_platform::launch::start_exe(&exe, &args).is_some() { crate::startup_log(&format!("PadSwitch: {args}")); }
++        }
++    }
++}
++
++/// While the session menu is open (and the real controllers are read here), PadSwitch keeps its
++/// virtual pads at rest: the game behind does not move with the menu. A file touched twice a
++/// second; PadSwitch lets go by itself 1.5 s after the last touch (this app closed or crashed).
++pub fn mute_tick(on: bool) {
++    use std::sync::atomic::Ordering;
++    let Some(file) = folder().map(|d| d.join("mute.txt")) else { return };
++    if on {
++        let _ = std::fs::write(&file, "1");
++        if !MUTING.swap(true, Ordering::Relaxed) { crate::startup_log("PadSwitch: controles virtuais em repouso (menu aberto)"); }
++    } else if MUTING.swap(false, Ordering::Relaxed) {
++        let _ = std::fs::remove_file(&file);
++    }
++}
++
+ impl Console {
+     /// The PadSwitch panel of the session menu got focus, or a command went through: its rows, fresh.
+     pub(crate) fn refresh_padswitch_guide(&mut self) {
+diff --git a/crates/cm-platform/src/hid_win.rs b/crates/cm-platform/src/hid_win.rs
+index f493685..1ec55f5 100644
+--- a/crates/cm-platform/src/hid_win.rs
++++ b/crates/cm-platform/src/hid_win.rs
+@@ -140,6 +140,8 @@ fn declared_home(path: &str) -> Option<Usage> {
+ const INSTANCE_ID: DEVPROPKEY = DEVPROPKEY { fmtid: GUID::from_u128(0x78c34fc8_104a_4aca_9ea4_524d52996e57), pid: 256 };
+ const FRIENDLY_NAME: DEVPROPKEY = DEVPROPKEY { fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0), pid: 14 };
+ const DEVICE_DESC: DEVPROPKEY = DEVPROPKEY { fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0), pid: 2 };
++/// DEVPKEY_Device_Service: the driver service of a device node.
++const SERVICE: DEVPROPKEY = DEVPROPKEY { fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0), pid: 6 };
+ /// DEVPKEY {104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2: Bluetooth battery level, one byte, 0..100.
+ const BT_BATTERY: DEVPROPKEY = DEVPROPKEY { fmtid: GUID::from_u128(0x104ea319_6ee2_4701_bd47_8ddbf425bbe5), pid: 2 };
+ 
+@@ -183,6 +185,23 @@ fn dev_node_of(path: &str) -> u32 {
+     if unsafe { CM_Locate_DevNodeW(&mut node, PCWSTR(w.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) } == CR_SUCCESS { node } else { 0 }
+ }
+ 
++/// A controller made by ViGEmBus (PadSwitch, DS4Windows): SDL's device path → its node → up the
++/// device tree, looking for the ViGEmBus driver (as PadSwitch tells its own pads apart).
++pub fn is_virtual_pad(path: &str) -> bool {
++    let Some(rest) = path.strip_prefix(r"\\?\").or_else(|| path.strip_prefix(r"\\.\")) else { return false };
++    let first = rest.find('#').map_or(rest.len(), |i| i + 1);
++    let id = match rest[first..].find("#{") { Some(i) => &rest[..first + i], None => rest };
++    let w = wide(&id.replace('#', "\\").to_uppercase());
++    let mut node = 0u32;
++    if unsafe { CM_Locate_DevNodeW(&mut node, PCWSTR(w.as_ptr()), CM_LOCATE_DEVNODE_NORMAL) } != CR_SUCCESS { return false; }
++    for _ in 0..16 {
++        if node == 0 { break; }
++        if node_string(node, &SERVICE).is_some_and(|s| s.eq_ignore_ascii_case("ViGEmBus")) { return true; }
++        node = parent_of(node);
++    }
++    false
++}
++
+ fn parent_of(node: u32) -> u32 {
+     let mut parent = 0u32;
+     if unsafe { CM_Get_Parent(&mut parent, node, 0) } == CR_SUCCESS { parent } else { 0 }
+-- 
+2.56.0.windows.4
+

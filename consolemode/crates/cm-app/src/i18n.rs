@@ -421,15 +421,15 @@ mod tests {
     /// Per language, the texts that truly read the same as the Portuguese source (brands, units,
     /// cognates). Anything else left as the source in a catalog is an untranslated sentence.
     const SAME_AS_SOURCE: &[(&str, &[&str])] = &[
-        ("de-DE", &["Beta", "Apps", "Console Mode", "HDR", "Jade", "Notebook", "Original", "PlayStation", "Software", "VRR", "Xbox"]),
-        ("en-US", &["Beta", "Apps", "Console", "Console Mode", "HDR", "Jade", "Menu", "Original", "PlayStation", "Software", "TV", "TV (HDMI)", "Tour", "VRR", "Volume", "Volume ↑↓", "Xbox", "experimental", "{0} h {1} min", "{0} min"]),
+        ("de-DE", &["PadSwitch", "Beta", "Apps", "Console Mode", "HDR", "Jade", "Notebook", "Original", "PlayStation", "Software", "VRR", "Xbox"]),
+        ("en-US", &["PadSwitch", "Beta", "Apps", "Console", "Console Mode", "HDR", "Jade", "Menu", "Original", "PlayStation", "Software", "TV", "TV (HDMI)", "Tour", "VRR", "Volume", "Volume ↑↓", "Xbox", "experimental", "{0} h {1} min", "{0} min"]),
         ("es-ES", &[
-            "Beta", "Abrir", "Argumentos", "Personalizado", "Automático", "Canal", "Cancelar", "Console Mode", "Controles", "Entrar", "Estado", "Estilo", "HDR", "Idioma", "Instalando…", "Jade", "Lenta", "Modo Xbox", "Mover", "Navegador (JoyChromium)", "Original", "PlayStation",
+            "PadSwitch", "Beta", "Abrir", "Argumentos", "Personalizado", "Automático", "Canal", "Cancelar", "Console Mode", "Controles", "Entrar", "Estado", "Estilo", "HDR", "Idioma", "Instalando…", "Jade", "Lenta", "Modo Xbox", "Mover", "Navegador (JoyChromium)", "Original", "PlayStation",
             "Rápida", "Sistema", "Software", "Suave", "TV", "TV (HDMI)", "Tema", "VRR", "Xbox", "experimental", "menos de 1 min", "nunca", "Última vez", "{0} de {1}", "{0} h {1} min", "{0} min",
         ]),
-        ("fr-FR", &["Beta", "Canal", "Console", "Console Mode", "HDR", "Jade", "Limite de FPS", "Limite ↑↓", "Menu", "PlayStation", "TV", "TV (HDMI)", "VRR", "Volume", "Volume ↑↓", "Xbox", "{0} h {1} min", "{0} min"]),
-        ("ru-RU", &["Console Mode", "HDR", "PlayStation", "VRR", "Xbox"]),
-        ("ar-SA", &["Console Mode", "HDR", "PlayStation", "VRR", "Xbox"]),
+        ("fr-FR", &["PadSwitch", "Beta", "Canal", "Console", "Console Mode", "HDR", "Jade", "Limite de FPS", "Limite ↑↓", "Menu", "PlayStation", "TV", "TV (HDMI)", "VRR", "Volume", "Volume ↑↓", "Xbox", "{0} h {1} min", "{0} min"]),
+        ("ru-RU", &["PadSwitch", "Console Mode", "HDR", "PlayStation", "VRR", "Xbox"]),
+        ("ar-SA", &["PadSwitch", "Console Mode", "HDR", "PlayStation", "VRR", "Xbox"]),
     ];
 
     #[test]

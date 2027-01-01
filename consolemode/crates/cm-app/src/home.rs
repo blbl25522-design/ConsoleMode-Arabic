@@ -200,6 +200,11 @@ pub struct Console {
     pub(crate) guide_row: usize,
     pub(crate) windows_focused: bool,
     pub(crate) guide_windows: Vec<cm_platform::session_menu_win::SwitchWindow>,
+    /// "Janelas": X was pressed once on this window; X again ends its program.
+    pub(crate) force_close_ready: Option<isize>,
+    /// The PadSwitch panel of the session menu, and the player order being picked there (picked, pads).
+    pub(crate) ps_rows: Vec<crate::padswitch::GuideRow>,
+    pub(crate) ps_picking: Option<(usize, usize)>,
     /// "Janelas": the live pictures of the windows (drawn by Windows over the tiles).
     pub(crate) live_thumbs: std::rc::Rc<std::cell::RefCell<cm_platform::live_thumbs::LiveThumbs>>,
     /// Windows' VRR during a session (None outside one), for "Tela".
@@ -274,7 +279,7 @@ impl Console {
             config, paths, items, hidden_games: games, steam_icon, focus: 0, tab: 0, controller: None, batteries: Vec::new(), battery_alarms: HashMap::new(), guide_tour: None, guide_from_tray: false, intro: None, intro_run: 0, wake: Default::default(), report_busy: false, tv_testing: false, helper_rows: Default::default(), shortcut_capture: None, pads: None, pending_whats_new: None, whats_new: None, clock: cm_platform::local_time(), now: unix_now(),
             welcome_target: None, welcome_scroll: Default::default(),
             view: View::Home, session, system, nav: Nav::default(),
-            game_opts, pinned, volume: 60, launch_task: None, guide_row: 0, windows_focused: false, guide_windows: Vec::new(), live_thumbs: Default::default(), session_vrr: None, session_fps: 0, session_hdr: None,
+            game_opts, pinned, volume: 60, launch_task: None, guide_row: 0, windows_focused: false, guide_windows: Vec::new(), force_close_ready: None, ps_rows: Vec::new(), ps_picking: None, live_thumbs: Default::default(), session_vrr: None, session_fps: 0, session_hdr: None,
             prev_focus: 0, prev_tab: 0, tab_anim: 0, tab_dir: 1., menu_anim: 0, exiting: None, exit_anim: 0, exit_task: None,
             fse_readiness: None, fse_probe: None, fse_launch_on_ready: false,
             vol_anim: 0, pane_anim: 0, pane_dir: 1., settings_selection_anim: 0, dropdown: None, dropdown_scroll: gpui::ScrollHandle::new(), dropdown_anim: 0, map_changed: None, map_anim: 0,

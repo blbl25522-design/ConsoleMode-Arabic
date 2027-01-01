@@ -479,5 +479,17 @@
   "Não pode ser convertido": "Ne peut pas être convertie",
   "Original": "D'origine",
   "Desligada": "Désactivée",
-  "A do próprio controle": "Celle de la manette"
+  "A do próprio controle": "Celle de la manette",
+  "Ordem dos jogadores": "Ordre des joueurs",
+  "Calibragem e botões": "Calibrage et boutons",
+  "Abre o PadSwitch": "Ouvre PadSwitch",
+  "Jogador {0}: aperte A no seu controle": "Joueur {0} : appuie sur A sur ta manette",
+  "Os jogadores apertam A, um de cada vez. B termina.": "Les joueurs appuient sur A, chacun leur tour. B termine.",
+  "Ordem dos jogadores salva": "Ordre des joueurs enregistré",
+  "Escolher": "Choisir",
+  "PadSwitch": "PadSwitch",
+  "Forçar o fechamento": "Forcer la fermeture",
+  "Se não fechar, aperte X de novo para forçar.": "Si elle ne se ferme pas, appuie de nouveau sur X pour forcer.",
+  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "Ce programme tourne en administrateur : confirme l'invite de Windows pour le fermer.",
+  "Não foi possível encerrar este programa.": "Impossible de fermer ce programme."
 }

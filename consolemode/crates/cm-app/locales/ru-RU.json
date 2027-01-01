@@ -487,5 +487,17 @@
   "Não pode ser convertido": "Нельзя преобразовать",
   "Original": "Исходный",
   "Desligada": "Выкл.",
-  "A do próprio controle": "Собственная контроллера"
+  "A do próprio controle": "Собственная контроллера",
+  "Ordem dos jogadores": "Порядок игроков",
+  "Calibragem e botões": "Калибровка и кнопки",
+  "Abre o PadSwitch": "Открывает PadSwitch",
+  "Jogador {0}: aperte A no seu controle": "Игрок {0}: нажмите A на своём контроллере",
+  "Os jogadores apertam A, um de cada vez. B termina.": "Игроки по очереди нажимают A. B — завершить.",
+  "Ordem dos jogadores salva": "Порядок игроков сохранён",
+  "Escolher": "Выбрать",
+  "PadSwitch": "PadSwitch",
+  "Forçar o fechamento": "Закрыть принудительно",
+  "Se não fechar, aperte X de novo para forçar.": "Если не закроется, нажмите X ещё раз, чтобы закрыть принудительно.",
+  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "Эта программа запущена от имени администратора: подтвердите запрос Windows, чтобы завершить её.",
+  "Não foi possível encerrar este programa.": "Не удалось завершить эту программу."
 }

@@ -1,0 +1,840 @@
+From 5497e4c95f17ef8b485f89ff3018d2f11704954e Mon Sep 17 00:00:00 2001
+From: local <local@localhost>
+Date: Fri, 1 Jan 2027 03:23:51 +0300
+Subject: [PATCH 6/7] Open full screen; L3+R3 for 5 s makes the window in front
+ full screen; X twice force-closes a stuck program; PadSwitch panel in the
+ session menu with player order
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crates/cm-app/locales/ar-SA.json       |  14 +-
+ crates/cm-app/locales/de-DE.json       |  14 +-
+ crates/cm-app/locales/en-US.json       |  14 +-
+ crates/cm-app/locales/es-ES.json       |  14 +-
+ crates/cm-app/locales/fr-FR.json       |  14 +-
+ crates/cm-app/locales/ru-RU.json       |  14 +-
+ crates/cm-app/src/home.rs              |   7 +-
+ crates/cm-app/src/i18n.rs              |  12 +-
+ crates/cm-app/src/input.rs             |   2 +
+ crates/cm-app/src/main.rs              |  14 ++
+ crates/cm-app/src/overlays.rs          |  61 +++++++-
+ crates/cm-app/src/pad_shortcuts.rs     |  31 +++-
+ crates/cm-app/src/padswitch.rs         | 190 ++++++++++++++++++++++++-
+ crates/cm-platform/src/lib.rs          |   2 +
+ crates/cm-platform/src/window_tools.rs | 105 ++++++++++++++
+ 15 files changed, 486 insertions(+), 22 deletions(-)
+ create mode 100644 crates/cm-platform/src/window_tools.rs
+
+diff --git a/crates/cm-app/locales/ar-SA.json b/crates/cm-app/locales/ar-SA.json
+index ae98062..59f94aa 100644
+--- a/crates/cm-app/locales/ar-SA.json
++++ b/crates/cm-app/locales/ar-SA.json
+@@ -493,5 +493,17 @@
+   "Não pode ser convertido": "لا يمكن تحويلها",
+   "Original": "الأصلية",
+   "Desligada": "مطفأة",
+-  "A do próprio controle": "الإضاءة الخاصة باليد"
++  "A do próprio controle": "الإضاءة الخاصة باليد",
++  "Ordem dos jogadores": "ترتيب اللاعبين",
++  "Calibragem e botões": "المعايرة والأزرار",
++  "Abre o PadSwitch": "يفتح PadSwitch",
++  "Jogador {0}: aperte A no seu controle": "اللاعب {0}: اضغط A على يدك",
++  "Os jogadores apertam A, um de cada vez. B termina.": "يضغط كل لاعب A بدوره. B للإنهاء.",
++  "Ordem dos jogadores salva": "تم حفظ ترتيب اللاعبين",
++  "Escolher": "اختيار",
++  "PadSwitch": "PadSwitch",
++  "Forçar o fechamento": "إغلاق بالقوة",
++  "Se não fechar, aperte X de novo para forçar.": "إذا لم تُغلق، اضغط X مرة أخرى لإغلاقها بالقوة.",
++  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "هذا البرنامج يعمل كمسؤول: وافق على تنبيه ويندوز لإنهائه.",
++  "Não foi possível encerrar este programa.": "تعذّر إنهاء هذا البرنامج."
+ }
+diff --git a/crates/cm-app/locales/de-DE.json b/crates/cm-app/locales/de-DE.json
+index 486be8f..672ff66 100644
+--- a/crates/cm-app/locales/de-DE.json
++++ b/crates/cm-app/locales/de-DE.json
+@@ -479,5 +479,17 @@
+   "Não pode ser convertido": "Kann nicht umgewandelt werden",
+   "Original": "Original",
+   "Desligada": "Aus",
+-  "A do próprio controle": "Die eigene des Controllers"
++  "A do próprio controle": "Die eigene des Controllers",
++  "Ordem dos jogadores": "Spielerreihenfolge",
++  "Calibragem e botões": "Kalibrierung und Tasten",
++  "Abre o PadSwitch": "Öffnet PadSwitch",
++  "Jogador {0}: aperte A no seu controle": "Spieler {0}: Drücke A auf deinem Controller",
++  "Os jogadores apertam A, um de cada vez. B termina.": "Die Spieler drücken nacheinander A. B beendet.",
++  "Ordem dos jogadores salva": "Spielerreihenfolge gespeichert",
++  "Escolher": "Auswählen",
++  "PadSwitch": "PadSwitch",
++  "Forçar o fechamento": "Schließen erzwingen",
++  "Se não fechar, aperte X de novo para forçar.": "Wenn es sich nicht schließt, drücke erneut X, um es zu erzwingen.",
++  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "Dieses Programm läuft als Administrator: Bestätige die Windows-Abfrage, um es zu beenden.",
++  "Não foi possível encerrar este programa.": "Dieses Programm konnte nicht beendet werden."
+ }
+diff --git a/crates/cm-app/locales/en-US.json b/crates/cm-app/locales/en-US.json
+index 527e978..ee21be7 100644
+--- a/crates/cm-app/locales/en-US.json
++++ b/crates/cm-app/locales/en-US.json
+@@ -479,5 +479,17 @@
+   "Não pode ser convertido": "Cannot be converted",
+   "Original": "Original",
+   "Desligada": "Off",
+-  "A do próprio controle": "The controller's own"
++  "A do próprio controle": "The controller's own",
++  "Ordem dos jogadores": "Player order",
++  "Calibragem e botões": "Calibration and buttons",
++  "Abre o PadSwitch": "Opens PadSwitch",
++  "Jogador {0}: aperte A no seu controle": "Player {0}: press A on your controller",
++  "Os jogadores apertam A, um de cada vez. B termina.": "Players press A one at a time. B finishes.",
++  "Ordem dos jogadores salva": "Player order saved",
++  "Escolher": "Choose",
++  "PadSwitch": "PadSwitch",
++  "Forçar o fechamento": "Force close",
++  "Se não fechar, aperte X de novo para forçar.": "If it doesn't close, press X again to force it.",
++  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "This program runs as administrator: confirm the Windows prompt to end it.",
++  "Não foi possível encerrar este programa.": "This program could not be ended."
+ }
+diff --git a/crates/cm-app/locales/es-ES.json b/crates/cm-app/locales/es-ES.json
+index fcaa1af..ce2f7c5 100644
+--- a/crates/cm-app/locales/es-ES.json
++++ b/crates/cm-app/locales/es-ES.json
+@@ -479,5 +479,17 @@
+   "Não pode ser convertido": "No se puede convertir",
+   "Original": "Original",
+   "Desligada": "Apagada",
+-  "A do próprio controle": "La del propio mando"
++  "A do próprio controle": "La del propio mando",
++  "Ordem dos jogadores": "Orden de los jugadores",
++  "Calibragem e botões": "Calibración y botones",
++  "Abre o PadSwitch": "Abre PadSwitch",
++  "Jogador {0}: aperte A no seu controle": "Jugador {0}: pulsa A en tu mando",
++  "Os jogadores apertam A, um de cada vez. B termina.": "Los jugadores pulsan A, de uno en uno. B termina.",
++  "Ordem dos jogadores salva": "Orden de los jugadores guardado",
++  "Escolher": "Elegir",
++  "PadSwitch": "PadSwitch",
++  "Forçar o fechamento": "Forzar el cierre",
++  "Se não fechar, aperte X de novo para forçar.": "Si no se cierra, pulsa X de nuevo para forzarlo.",
++  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "Este programa se ejecuta como administrador: confirma el aviso de Windows para cerrarlo.",
++  "Não foi possível encerrar este programa.": "No se pudo cerrar este programa."
+ }
+diff --git a/crates/cm-app/locales/fr-FR.json b/crates/cm-app/locales/fr-FR.json
+index cd89e94..cf8dfd6 100644
+--- a/crates/cm-app/locales/fr-FR.json
++++ b/crates/cm-app/locales/fr-FR.json
+@@ -479,5 +479,17 @@
+   "Não pode ser convertido": "Ne peut pas être convertie",
+   "Original": "D'origine",
+   "Desligada": "Désactivée",
+-  "A do próprio controle": "Celle de la manette"
++  "A do próprio controle": "Celle de la manette",
++  "Ordem dos jogadores": "Ordre des joueurs",
++  "Calibragem e botões": "Calibrage et boutons",
++  "Abre o PadSwitch": "Ouvre PadSwitch",
++  "Jogador {0}: aperte A no seu controle": "Joueur {0} : appuie sur A sur ta manette",
++  "Os jogadores apertam A, um de cada vez. B termina.": "Les joueurs appuient sur A, chacun leur tour. B termine.",
++  "Ordem dos jogadores salva": "Ordre des joueurs enregistré",
++  "Escolher": "Choisir",
++  "PadSwitch": "PadSwitch",
++  "Forçar o fechamento": "Forcer la fermeture",
++  "Se não fechar, aperte X de novo para forçar.": "Si elle ne se ferme pas, appuie de nouveau sur X pour forcer.",
++  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "Ce programme tourne en administrateur : confirme l'invite de Windows pour le fermer.",
++  "Não foi possível encerrar este programa.": "Impossible de fermer ce programme."
+ }
+diff --git a/crates/cm-app/locales/ru-RU.json b/crates/cm-app/locales/ru-RU.json
+index a059a54..bebd2ec 100644
+--- a/crates/cm-app/locales/ru-RU.json
++++ b/crates/cm-app/locales/ru-RU.json
+@@ -487,5 +487,17 @@
+   "Não pode ser convertido": "Нельзя преобразовать",
+   "Original": "Исходный",
+   "Desligada": "Выкл.",
+-  "A do próprio controle": "Собственная контроллера"
++  "A do próprio controle": "Собственная контроллера",
++  "Ordem dos jogadores": "Порядок игроков",
++  "Calibragem e botões": "Калибровка и кнопки",
++  "Abre o PadSwitch": "Открывает PadSwitch",
++  "Jogador {0}: aperte A no seu controle": "Игрок {0}: нажмите A на своём контроллере",
++  "Os jogadores apertam A, um de cada vez. B termina.": "Игроки по очереди нажимают A. B — завершить.",
++  "Ordem dos jogadores salva": "Порядок игроков сохранён",
++  "Escolher": "Выбрать",
++  "PadSwitch": "PadSwitch",
++  "Forçar o fechamento": "Закрыть принудительно",
++  "Se não fechar, aperte X de novo para forçar.": "Если не закроется, нажмите X ещё раз, чтобы закрыть принудительно.",
++  "Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo.": "Эта программа запущена от имени администратора: подтвердите запрос Windows, чтобы завершить её.",
++  "Não foi possível encerrar este programa.": "Не удалось завершить эту программу."
+ }
+diff --git a/crates/cm-app/src/home.rs b/crates/cm-app/src/home.rs
+index 692044e..efcd09f 100644
+--- a/crates/cm-app/src/home.rs
++++ b/crates/cm-app/src/home.rs
+@@ -200,6 +200,11 @@ pub struct Console {
+     pub(crate) guide_row: usize,
+     pub(crate) windows_focused: bool,
+     pub(crate) guide_windows: Vec<cm_platform::session_menu_win::SwitchWindow>,
++    /// "Janelas": X was pressed once on this window; X again ends its program.
++    pub(crate) force_close_ready: Option<isize>,
++    /// The PadSwitch panel of the session menu, and the player order being picked there (picked, pads).
++    pub(crate) ps_rows: Vec<crate::padswitch::GuideRow>,
++    pub(crate) ps_picking: Option<(usize, usize)>,
+     /// "Janelas": the live pictures of the windows (drawn by Windows over the tiles).
+     pub(crate) live_thumbs: std::rc::Rc<std::cell::RefCell<cm_platform::live_thumbs::LiveThumbs>>,
+     /// Windows' VRR during a session (None outside one), for "Tela".
+@@ -274,7 +279,7 @@ impl Console {
+             config, paths, items, hidden_games: games, steam_icon, focus: 0, tab: 0, controller: None, batteries: Vec::new(), battery_alarms: HashMap::new(), guide_tour: None, guide_from_tray: false, intro: None, intro_run: 0, wake: Default::default(), report_busy: false, tv_testing: false, helper_rows: Default::default(), shortcut_capture: None, pads: None, pending_whats_new: None, whats_new: None, clock: cm_platform::local_time(), now: unix_now(),
+             welcome_target: None, welcome_scroll: Default::default(),
+             view: View::Home, session, system, nav: Nav::default(),
+-            game_opts, pinned, volume: 60, launch_task: None, guide_row: 0, windows_focused: false, guide_windows: Vec::new(), live_thumbs: Default::default(), session_vrr: None, session_fps: 0, session_hdr: None,
++            game_opts, pinned, volume: 60, launch_task: None, guide_row: 0, windows_focused: false, guide_windows: Vec::new(), force_close_ready: None, ps_rows: Vec::new(), ps_picking: None, live_thumbs: Default::default(), session_vrr: None, session_fps: 0, session_hdr: None,
+             prev_focus: 0, prev_tab: 0, tab_anim: 0, tab_dir: 1., menu_anim: 0, exiting: None, exit_anim: 0, exit_task: None,
+             fse_readiness: None, fse_probe: None, fse_launch_on_ready: false,
+             vol_anim: 0, pane_anim: 0, pane_dir: 1., settings_selection_anim: 0, dropdown: None, dropdown_scroll: gpui::ScrollHandle::new(), dropdown_anim: 0, map_changed: None, map_anim: 0,
+diff --git a/crates/cm-app/src/i18n.rs b/crates/cm-app/src/i18n.rs
+index d9f2df1..c4340f5 100644
+--- a/crates/cm-app/src/i18n.rs
++++ b/crates/cm-app/src/i18n.rs
+@@ -421,15 +421,15 @@ mod tests {
+     /// Per language, the texts that truly read the same as the Portuguese source (brands, units,
+     /// cognates). Anything else left as the source in a catalog is an untranslated sentence.
+     const SAME_AS_SOURCE: &[(&str, &[&str])] = &[
+-        ("de-DE", &["Beta", "Apps", "Console Mode", "HDR", "Jade", "Notebook", "Original", "PlayStation", "Software", "VRR", "Xbox"]),
+-        ("en-US", &["Beta", "Apps", "Console", "Console Mode", "HDR", "Jade", "Menu", "Original", "PlayStation", "Software", "TV", "TV (HDMI)", "Tour", "VRR", "Volume", "Volume ↑↓", "Xbox", "experimental", "{0} h {1} min", "{0} min"]),
++        ("de-DE", &["PadSwitch", "Beta", "Apps", "Console Mode", "HDR", "Jade", "Notebook", "Original", "PlayStation", "Software", "VRR", "Xbox"]),
++        ("en-US", &["PadSwitch", "Beta", "Apps", "Console", "Console Mode", "HDR", "Jade", "Menu", "Original", "PlayStation", "Software", "TV", "TV (HDMI)", "Tour", "VRR", "Volume", "Volume ↑↓", "Xbox", "experimental", "{0} h {1} min", "{0} min"]),
+         ("es-ES", &[
+-            "Beta", "Abrir", "Argumentos", "Personalizado", "Automático", "Canal", "Cancelar", "Console Mode", "Controles", "Entrar", "Estado", "Estilo", "HDR", "Idioma", "Instalando…", "Jade", "Lenta", "Modo Xbox", "Mover", "Navegador (JoyChromium)", "Original", "PlayStation",
++            "PadSwitch", "Beta", "Abrir", "Argumentos", "Personalizado", "Automático", "Canal", "Cancelar", "Console Mode", "Controles", "Entrar", "Estado", "Estilo", "HDR", "Idioma", "Instalando…", "Jade", "Lenta", "Modo Xbox", "Mover", "Navegador (JoyChromium)", "Original", "PlayStation",
+             "Rápida", "Sistema", "Software", "Suave", "TV", "TV (HDMI)", "Tema", "VRR", "Xbox", "experimental", "menos de 1 min", "nunca", "Última vez", "{0} de {1}", "{0} h {1} min", "{0} min",
+         ]),
+-        ("fr-FR", &["Beta", "Canal", "Console", "Console Mode", "HDR", "Jade", "Limite de FPS", "Limite ↑↓", "Menu", "PlayStation", "TV", "TV (HDMI)", "VRR", "Volume", "Volume ↑↓", "Xbox", "{0} h {1} min", "{0} min"]),
+-        ("ru-RU", &["Console Mode", "HDR", "PlayStation", "VRR", "Xbox"]),
+-        ("ar-SA", &["Console Mode", "HDR", "PlayStation", "VRR", "Xbox"]),
++        ("fr-FR", &["PadSwitch", "Beta", "Canal", "Console", "Console Mode", "HDR", "Jade", "Limite de FPS", "Limite ↑↓", "Menu", "PlayStation", "TV", "TV (HDMI)", "VRR", "Volume", "Volume ↑↓", "Xbox", "{0} h {1} min", "{0} min"]),
++        ("ru-RU", &["PadSwitch", "Console Mode", "HDR", "PlayStation", "VRR", "Xbox"]),
++        ("ar-SA", &["PadSwitch", "Console Mode", "HDR", "PlayStation", "VRR", "Xbox"]),
+     ];
+ 
+     #[test]
+diff --git a/crates/cm-app/src/input.rs b/crates/cm-app/src/input.rs
+index eeac345..d3507a8 100644
+--- a/crates/cm-app/src/input.rs
++++ b/crates/cm-app/src/input.rs
+@@ -14,6 +14,8 @@ pub enum Input {
+     /// The session menu shortcut was held: ☰ for HOLD, or the combo picked in Sistema → Atalhos
+     /// (the session menu over a game; a quick press stays the game's own).
+     MenuHeld,
++    /// L3 + R3 held for 5 s on one pad: the window in front goes full screen (or back).
++    FullscreenHeld,
+     /// Home or Exit shortcut held (see pad_shortcuts).
+     Shortcut(cm_core::shortcuts::Slot),
+     /// A controller was plugged in (or woke up), as opposed to `Controller`, which also reports removals.
+diff --git a/crates/cm-app/src/main.rs b/crates/cm-app/src/main.rs
+index 941505a..df524bb 100644
+--- a/crates/cm-app/src/main.rs
++++ b/crates/cm-app/src/main.rs
+@@ -149,6 +149,10 @@ fn main() {
+             })
+             .expect("open window");
+         startup_log(&format!("window opened at {:?}", t0.elapsed()));
++        // full screen from the start (`--windowed` keeps a window); entered after opening, so leaving it (L3 + R3) goes back to a window
++        if windowed && at.is_none() && !args.iter().any(|a| a == "--windowed") {
++            let _ = window.update(cx, |_, w, _| if !w.is_fullscreen() { w.toggle_fullscreen() });
++        }
+         if !shell_hidden { cx.activate(true); }
+ 
+         let console = window.update(cx, |_, _, cx| cx.entity()).expect("console");
+@@ -197,6 +201,16 @@ fn main() {
+                             }
+                         });
+                     }
++                    input::Input::FullscreenHeld => {
++                        // L3 + R3 for 5 s: Console Mode itself, or the window in front, full screen (or back)
++                        if cm_platform::pad_win::app_is_foreground() {
++                            if let Some(w) = w { let _ = cx.update_window(w, |_, win, _| win.toggle_fullscreen()); }
++                            startup_log("Controle: L3 + R3 (tela cheia do Console Mode)");
++                        } else {
++                            let r = cm_platform::window_tools::toggle_fullscreen(cm_platform::pad_win::foreground_window());
++                            startup_log(&format!("Controle: L3 + R3 (tela cheia da janela em frente: {r:?})"));
++                        }
++                    }
+                     input::Input::Press(_) if in_session && !c.read_with(cx, |con, _| con.app_in_front) => {}
+                     // hidden in the tray, or the pad is busy as a mouse or driving Task View
+                     input::Input::Press(_) if !guide_open && pad_shortcuts::swallow_press(&shared, in_session) => {}
+diff --git a/crates/cm-app/src/overlays.rs b/crates/cm-app/src/overlays.rs
+index 4b7232b..5613c9f 100644
+--- a/crates/cm-app/src/overlays.rs
++++ b/crates/cm-app/src/overlays.rs
+@@ -69,9 +69,9 @@ impl FseReadiness {
+ // card menu items: 0 Jogar · 1..=4 options · 5 Mover · 6 Fixar · 7 Esconder
+ const MENU_ITEMS: usize = 8;
+ 
+-pub(crate) const GUIDE: [(char, &str); 8] = [
++pub(crate) const GUIDE: [(char, &str); 9] = [
+     (glyph::PLAY_ARROW, "Voltar ao jogo"), (glyph::SELECT_WINDOW, "Janelas"), (glyph::TV, "Tela"), (glyph::VOLUME_UP, "Volume"),
+-    (glyph::SPEED, "FPS"), (glyph::SCREENSHOT_MONITOR, "Visão de tarefas"), (glyph::APPS, "Apps"), (glyph::POWER, "Encerrar sessão"),
++    (glyph::SPEED, "FPS"), (glyph::SCREENSHOT_MONITOR, "Visão de tarefas"), (glyph::APPS, "Apps"), (glyph::GAMEPAD, "PadSwitch"), (glyph::POWER, "Encerrar sessão"),
+ ];
+ pub(crate) const GUIDE_WINDOWS: usize = 1;
+ pub(crate) const GUIDE_SCREEN: usize = 2;
+@@ -79,6 +79,7 @@ pub(crate) const GUIDE_VOLUME: usize = 3;
+ pub(crate) const GUIDE_FPS: usize = 4;
+ pub(crate) const GUIDE_TASK_VIEW: usize = 5;
+ pub(crate) const GUIDE_APPS: usize = 6;
++pub(crate) const GUIDE_PADSWITCH: usize = 7;
+ const FPS_STEPS: [u32; 5] = [0, 30, 60, 120, 144];
+ 
+ impl Console {
+@@ -119,6 +120,30 @@ impl Console {
+                 (t("Tela").into(), rows)
+             }
+             GUIDE_APPS => (t("Apps").into(), vec![self.helper_panel(ui, cx)]),
++            GUIDE_PADSWITCH => {
++                let rows = if let Some((picked, total)) = self.ps_picking {
++                    vec![
++                        row(0, crate::i18n::tf(crate::padswitch::PICK_NOW, &[&(picked + 1)]), value(format!("{picked}/{total}")), true).into_any_element(),
++                        row(1, t(crate::padswitch::PICK_HINT).into(), div().into_any_element(), false).text_color(color::mute()).into_any_element(),
++                    ]
++                } else {
++                    // at most 6 rows, the chosen one kept in view
++                    const SHOWN: usize = 6;
++                    let start = self.guide_row.saturating_sub(SHOWN - 1).min(self.ps_rows.len().saturating_sub(SHOWN));
++                    self.ps_rows.iter().enumerate().skip(start).take(SHOWN).map(|(i, r)| {
++                        let right = match &r.value {
++                            crate::padswitch::GuideValue::Text(s) => value(s.clone()),
++                            crate::padswitch::GuideValue::Toggle(on) => ui.toggle(*on).into_any_element(),
++                            crate::padswitch::GuideValue::None => div().into_any_element(),
++                        };
++                        let el = row(i, r.label.clone(), right, i == self.guide_row)
++                            .cursor_pointer()
++                            .on_click(cx.listener(move |this, _, _, cx| { this.guide_row = i; this.padswitch_guide_press(crate::input::Pad::A, cx); cx.notify(); }));
++                        if r.active() { el.into_any_element() } else { el.text_color(color::mute()).into_any_element() }
++                    }).collect()
++                };
++                ("PadSwitch".into(), rows)
++            }
+             GUIDE_FPS => (t("Limite de FPS").into(), vec![
+                 row(0, t("Agora").into(), value(if self.session_fps == 0 { t("Sem limite").into() } else { format!("{} FPS", self.session_fps) }), true).into_any_element(),
+                 row(1, t("Precisa do RivaTuner (RTSS) instalado").into(), div().into_any_element(), false).text_color(color::mute()).into_any_element(),
+@@ -319,6 +344,8 @@ impl Console {
+                     self.sounds.play(Sound::Back);
+                 }
+                 Pad::X if self.windows_focused => self.close_listed_window(cx),
++                _ if sel == GUIDE_PADSWITCH && self.ps_picking.is_some() => { self.padswitch_guide_press(p, cx); }
++                Pad::Up | Pad::Down | Pad::A if sel == GUIDE_PADSWITCH => { self.padswitch_guide_press(p, cx); }
+                 Pad::Y if !self.windows_focused => self.start_guide_tour(false, cx),
+                 Pad::Left if sel > 0 => self.guide_select(sel - 1),
+                 Pad::Right if sel + 1 < GUIDE.len() => self.guide_select(sel + 1),
+@@ -530,11 +557,13 @@ impl Console {
+         self.windows_focused = false;
+         self.vol_anim += 1;
+         self.guide_row = 0;
++        self.force_close_ready = None;
+         self.live_thumbs.borrow_mut().clear();
+         match sel {
+             GUIDE_WINDOWS => { self.guide_windows = cm_platform::session_menu_win::list_windows(); self.show_live_thumbs(); }
+             GUIDE_VOLUME => { if let Some(v) = cm_platform::session_menu_win::volume() { self.volume = v; } }
+             GUIDE_APPS => self.refresh_helper_rows(),
++            GUIDE_PADSWITCH => { self.ps_picking = None; self.refresh_padswitch_guide(); }
+             _ => {}
+         }
+         self.sounds.play(Sound::Move);
+@@ -569,10 +598,26 @@ impl Console {
+ 
+     fn close_listed_window(&mut self, cx: &mut Context<Self>) {
+         if let Some(w) = self.guide_windows.get(self.guide_row) {
+-            cm_platform::session_menu_win::request_close(w.hwnd);
++            let hwnd = w.hwnd;
++            // X once: "close", like its X button. X again on the same window: its program ends (a game that hangs)
++            let forced = self.force_close_ready == Some(hwnd);
++            if forced {
++                self.force_close_ready = None;
++                let how = cm_platform::window_tools::force_close(hwnd);
++                crate::startup_log(&format!("Janelas: fechamento forçado de {} ({how:?})", w.process));
++                match how {
++                    cm_platform::window_tools::Ended::Now => {}
++                    cm_platform::window_tools::Ended::AskedAdmin => self.show_toast(t("Este programa roda como administrador: confirme o aviso do Windows para encerrá-lo."), cx),
++                    cm_platform::window_tools::Ended::Refused => self.show_toast(t("Não foi possível encerrar este programa."), cx),
++                }
++            } else {
++                cm_platform::session_menu_win::request_close(hwnd);
++                self.force_close_ready = Some(hwnd);
++                self.show_toast(t("Se não fechar, aperte X de novo para forçar."), cx);
++            }
+             self.sounds.play(Sound::Back);
+             cx.spawn(async move |this, cx| {
+-                cx.background_executor().timer(Duration::from_millis(250)).await;
++                cx.background_executor().timer(Duration::from_millis(if forced { 700 } else { 250 })).await;
+                 let _ = this.update(cx, |this, cx| {
+                     if this.view != (View::Guide { sel: GUIDE_WINDOWS }) || this.guide_tour.is_some() { return; }
+                     let selected = this.guide_windows.get(this.guide_row).map(|w| w.hwnd);
+@@ -636,7 +681,7 @@ impl Console {
+         self.dismiss_overlay(false, None, cx);
+     }
+ 
+-    fn dismiss_overlay(&mut self, returning_to_desktop: bool, target_window: Option<isize>, cx: &mut Context<Self>) {
++    pub(crate) fn dismiss_overlay(&mut self, returning_to_desktop: bool, target_window: Option<isize>, cx: &mut Context<Self>) {
+         let old = self.view;
+         self.view = View::Home;
+         if matches!(old, View::Guide { .. }) {
+@@ -734,6 +779,7 @@ impl Console {
+         }
+         self.app_in_front = true;
+         self.windows_focused = false;
++        self.force_close_ready = None;
+         self.live_thumbs.borrow_mut().clear();
+         self.view = View::Guide { sel: 0 };
+         self.exiting = None;
+@@ -1278,7 +1324,8 @@ impl Console {
+             View::CardMenu { .. } => (vec![(Pad::B, Glyph::Text("B"), t("Fechar"))], vec![(Pad::A, Glyph::Text("A"), t("Selecionar"))]),
+             View::Moving => (vec![(Pad::B, Glyph::Text("B"), t("Concluir"))], vec![(Pad::Left, Glyph::Icon(glyph::SWAP_HORIZ), t("Mover"))]),
+             View::Guide { .. } if self.guide_tour.is_some() => (vec![], vec![]),
+-            View::Guide { .. } if self.windows_focused => (vec![(Pad::B, Glyph::Text("B"), t("Voltar"))], vec![(Pad::X, Glyph::Text("X"), t("Fechar janela")), (Pad::A, Glyph::Text("A"), t("Ir para a janela"))]),
++            View::Guide { .. } if self.windows_focused => (vec![(Pad::B, Glyph::Text("B"), t("Voltar"))], vec![(Pad::X, Glyph::Text("X"),
++                if self.force_close_ready.is_some() && self.force_close_ready == self.guide_windows.get(self.guide_row).map(|w| w.hwnd) { t("Forçar o fechamento") } else { t("Fechar janela") }), (Pad::A, Glyph::Text("A"), t("Ir para a janela"))]),
+             View::Guide { sel } => (
+                 vec![(Pad::B, Glyph::Text("B"), t("Fechar")), (Pad::Y, Glyph::Text("Y"), t("Tour"))],
+                 match sel {
+@@ -1289,6 +1336,8 @@ impl Console {
+                     GUIDE_SCREEN if !self.screen_toggles().is_empty() => vec![(Pad::A, Glyph::Text("A"), t("Mudar"))],
+                     GUIDE_SCREEN => vec![],
+                     GUIDE_APPS => vec![(Pad::Up, Glyph::Icon(glyph::APPS), t("Escolher app")), (Pad::A, Glyph::Text("A"), t("Abrir"))],
++                    GUIDE_PADSWITCH if self.ps_picking.is_some() => vec![],
++                    GUIDE_PADSWITCH => vec![(Pad::Up, Glyph::Icon(glyph::GAMEPAD), t("Escolher")), (Pad::A, Glyph::Text("A"), t("Mudar"))],
+                     _ => vec![(Pad::A, Glyph::Text("A"), t("Selecionar"))],
+                 },
+             ),
+diff --git a/crates/cm-app/src/pad_shortcuts.rs b/crates/cm-app/src/pad_shortcuts.rs
+index 326b5e6..70f1222 100644
+--- a/crates/cm-app/src/pad_shortcuts.rs
++++ b/crates/cm-app/src/pad_shortcuts.rs
+@@ -356,6 +356,8 @@ struct Pad {
+     left: (f64, f64),
+     right: (f64, f64),
+     playstation: bool,
++    /// Stick clicks held: 1 = L3, 2 = R3.
++    sticks: u8,
+ }
+ 
+ pub fn is_playstation(p: &sdl3::gamepad::Gamepad) -> bool {
+@@ -436,11 +438,17 @@ pub struct Pads {
+     /// "Gravar combinação…" in progress, and the live combo last reported.
+     capture: Option<shortcuts::Capture>,
+     capture_live: u16,
++    /// Since when L3 + R3 are held together on one pad, and whether that hold already fired.
++    sticks_since: Option<Duration>,
++    sticks_fired: bool,
+ }
+ 
++/// How long L3 + R3 are held to make the window in front full screen.
++pub const FULLSCREEN_HOLD: Duration = Duration::from_secs(5);
++
+ impl Pads {
+     pub fn new(shared: Shared) -> Self {
+-        Self { shared, pads: HashMap::new(), trackers: Default::default(), clock: Instant::now(), task_view: None, mouse: MouseRun::new(), capture: None, capture_live: 0 }
++        Self { shared, pads: HashMap::new(), trackers: Default::default(), clock: Instant::now(), task_view: None, mouse: MouseRun::new(), capture: None, capture_live: 0, sticks_since: None, sticks_fired: false }
+     }
+ 
+     pub fn added(&mut self, id: JoystickId, playstation: bool) { self.pads.insert(id, Pad { playstation, ..Default::default() }); }
+@@ -466,6 +474,10 @@ impl Pads {
+                 if let (Some(pad), Some(b)) = (self.pads.get_mut(&which), pad_button(button)) {
+                     if down { pad.buttons |= b.bit() } else { pad.buttons &= !b.bit() }
+                 }
++                let stick = match button { sdl3::gamepad::Button::LeftStick => 1, sdl3::gamepad::Button::RightStick => 2, _ => 0 };
++                if let (Some(pad), true) = (self.pads.get_mut(&which), stick != 0) {
++                    if down { pad.sticks |= stick } else { pad.sticks &= !stick }
++                }
+             }
+             Event::GamepadAxisMotion { which, axis, value, .. } => {
+                 let Some(pad) = self.pads.get_mut(&which) else { return };
+@@ -494,7 +506,7 @@ impl Pads {
+     /// thread can look less often and the PC sleeps more.
+     pub fn busy(&self) -> bool {
+         let off = |v: (f64, f64)| v.0.abs() > 0.12 || v.1.abs() > 0.12;
+-        self.task_view.is_some() || self.shared.get().capturing || self.pads.values().any(|p| p.buttons != 0 || off(p.left) || off(p.right))
++        self.task_view.is_some() || self.shared.get().capturing || self.pads.values().any(|p| p.buttons != 0 || p.sticks != 0 || off(p.left) || off(p.right))
+             || cm_platform::hid_win::home_held().contains(&true)
+     }
+ 
+@@ -508,6 +520,7 @@ impl Pads {
+         self.capture = None;
+         if self.shared.take_task_view_request() && self.task_view.is_none() { self.toggle_task_view(&state); }
+         self.shortcuts(&state, now, send);
++        self.fullscreen_hold(now, send);
+         self.drive_task_view();
+         self.mouse(&state, now);
+     }
+@@ -553,6 +566,20 @@ impl Pads {
+         }
+     }
+ 
++    /// L3 + R3 held together on one pad for `FULLSCREEN_HOLD`: once per hold.
++    fn fullscreen_hold(&mut self, now: Duration, send: &dyn Fn(Input)) {
++        if !self.pads.values().any(|p| p.sticks == 3) {
++            self.sticks_since = None;
++            self.sticks_fired = false;
++            return;
++        }
++        let since = *self.sticks_since.get_or_insert(now);
++        if !self.sticks_fired && now.saturating_sub(since) >= FULLSCREEN_HOLD {
++            self.sticks_fired = true;
++            send(Input::FullscreenHeld);
++        }
++    }
++
+     /// One poll of "Gravar combinação…" (1.7 `ShortcutPicker.Poll`): the live combo, then the one held when the pad let go.
+     fn record(&mut self, send: &dyn Fn(Input)) {
+         for t in &mut self.trackers { t.set_enabled(false); }
+diff --git a/crates/cm-app/src/padswitch.rs b/crates/cm-app/src/padswitch.rs
+index 560fb7a..adea610 100644
+--- a/crates/cm-app/src/padswitch.rs
++++ b/crates/cm-app/src/padswitch.rs
+@@ -41,6 +41,13 @@ const PAD_ROWS: [&str; 3] = [PAD_TYPE, PAD_RUMBLE, PAD_LIGHT];
+ const MODES: [&str; 3] = ["Original", "Xbox", "Ps4"];
+ const RUMBLE: [i32; 5] = [0, 25, 50, 75, 100];
+ const LIGHT: [i32; 5] = [-1, 0, 25, 50, 100];
++const ORDER_ROW: &str = n("Ordem dos jogadores");
++const ORDER_GO: &str = n("Começar");
++const SETTINGS_ROW: &str = n("Calibragem e botões");
++const SETTINGS_GO: &str = n("Abre o PadSwitch");
++pub const PICK_NOW: &str = n("Jogador {0}: aperte A no seu controle");
++pub const PICK_HINT: &str = n("Os jogadores apertam A, um de cada vez. B termina.");
++const PICK_DONE: &str = n("Ordem dos jogadores salva");
+ const RELEASES: &str = "https://github.com/blbl25522-design/PadSwitch/releases/latest";
+ /// PadSwitch's ready-made profiles, by id.
+ const BUILT_INS: [(&str, &str); 4] = [
+@@ -58,7 +65,77 @@ static PAD_SECTIONS: Mutex<Vec<(&'static str, String)>> = Mutex::new(Vec::new())
+ #[derive(Debug, PartialEq)]
+ pub struct PadLine { key: String, mode: usize, can_convert: bool, rumble: i32, light: i32, has_light: bool, battery: String, name: String }
+ 
+-struct State { exe: Option<String>, running: bool, profile: String, hide: bool, hidhide: bool, startup: bool, custom: Vec<String>, pads: Vec<PadLine> }
++struct State { exe: Option<String>, running: bool, profile: String, hide: bool, hidhide: bool, startup: bool, custom: Vec<String>, pads: Vec<PadLine>, picking: Option<(usize, usize)> }
++
++/// The value shown on the right of a row of the PadSwitch panel in the session menu.
++#[derive(Clone, Debug, PartialEq)]
++pub enum GuideValue { Text(String), Toggle(bool), None }
++
++/// What A does on a row of that panel.
++#[derive(Clone, Debug, PartialEq)]
++enum GuideAct { Nothing, Send(String), Order, Open }
++
++/// One row of the PadSwitch panel in the session menu (☰ held).
++#[derive(Clone, Debug, PartialEq)]
++pub struct GuideRow { pub label: String, pub value: GuideValue, act: GuideAct }
++
++impl GuideRow {
++    pub fn active(&self) -> bool { self.act != GuideAct::Nothing }
++}
++
++/// `picking=2/4` in the status file: players picked so far, pads connected.
++fn picking(text: &str) -> Option<(usize, usize)> {
++    let v = field(text, "picking=")?;
++    let (a, b) = v.split_once('/')?;
++    Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
++}
++
++/// The panel's rows: profile, hiding, player order, then each controller (type, rumble, light), then the window.
++fn guide_rows(s: &State) -> Vec<GuideRow> {
++    let row = |label: String, value: GuideValue, act: GuideAct| GuideRow { label, value, act };
++    if s.exe.is_none() { return vec![row(t(NOT_FOUND).into(), GuideValue::Text(t(DOWNLOAD).into()), GuideAct::Send(String::new()))]; }
++    let mut rows = Vec::new();
++    // profile: A goes to the next one (PadSwitch's own, then the ones saved in it)
++    let mut ids: Vec<(String, String)> = BUILT_INS.iter().map(|(id, l)| (id.to_string(), t(l).to_string())).collect();
++    ids.extend(s.custom.iter().map(|c| (c.clone(), c.clone())));
++    let at = ids.iter().position(|(id, _)| *id == s.profile);
++    let shown = at.map(|i| ids[i].1.clone()).unwrap_or_else(|| t(CUSTOM).into());
++    let next = &ids[at.map_or(0, |i| (i + 1) % ids.len())].0;
++    rows.push(row(t(TYPE_ROW).into(), GuideValue::Text(shown), GuideAct::Send(format!("--profile \"{}\"", next.replace('"', "")))));
++    if s.hidhide {
++        rows.push(row(t(HIDE_ROW).into(), GuideValue::Toggle(s.hide), GuideAct::Send(format!("--hide {}", if s.hide { "off" } else { "on" }))));
++    } else {
++        rows.push(row(t(HIDE_ROW).into(), GuideValue::Text(t(NEEDS_HIDHIDE).into()), GuideAct::Nothing));
++    }
++    if !s.running {
++        rows.push(row(t(CLOSED).into(), GuideValue::None, GuideAct::Nothing));
++    } else if s.pads.is_empty() {
++        rows.push(row(t(NO_PADS).into(), GuideValue::None, GuideAct::Nothing));
++    } else {
++        rows.push(row(t(ORDER_ROW).into(), GuideValue::Text(t(ORDER_GO).into()), GuideAct::Order));
++    }
++    for (i, p) in s.pads.iter().enumerate() {
++        let key = p.key.replace('"', "");
++        let name = if p.name.is_empty() { t(NO_PADS_ROW).to_string() } else { p.name.clone() };
++        let label = if p.battery.is_empty() { format!("{}. {name}", i + 1) } else { format!("{}. {name} · {}", i + 1, p.battery) };
++        if p.can_convert {
++            let mode = [t(ORIGINAL), "Xbox", "PS4"][p.mode.min(2)].to_string();
++            rows.push(row(label, GuideValue::Text(mode), GuideAct::Send(format!("--mode {} \"{key}\"", MODES[(p.mode + 1) % 3]))));
++        } else {
++            rows.push(row(label, GuideValue::Text(t(CANNOT_CONVERT).into()), GuideAct::Nothing));
++        }
++        let r = nearest(&RUMBLE, p.rumble);
++        let rumble = if RUMBLE[r] == 0 { t(OFF).to_string() } else { format!("{}%", RUMBLE[r]) };
++        rows.push(row(format!("{}. {}", i + 1, t(PAD_RUMBLE)), GuideValue::Text(rumble), GuideAct::Send(format!("--rumble {} \"{key}\"", RUMBLE[(r + 1) % RUMBLE.len()]))));
++        if p.has_light {
++            let l = nearest(&LIGHT, p.light);
++            let light = match LIGHT[l] { -1 => t(OWN_LIGHT).to_string(), 0 => t(OFF).to_string(), v => format!("{v}%") };
++            rows.push(row(format!("{}. {}", i + 1, t(PAD_LIGHT)), GuideValue::Text(light), GuideAct::Send(format!("--light {} \"{key}\"", LIGHT[(l + 1) % LIGHT.len()]))));
++        }
++    }
++    rows.push(row(t(SETTINGS_ROW).into(), GuideValue::Text(t(SETTINGS_GO).into()), GuideAct::Open));
++    rows
++}
+ 
+ fn folder() -> Option<PathBuf> { std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("PadSwitch")) }
+ 
+@@ -120,6 +197,7 @@ fn read() -> State {
+         startup: field(&status, "startup=").as_deref() == Some("1"),
+         custom: custom_profiles(&text("profiles.txt")),
+         pads: if running { pad_lines(&status) } else { Vec::new() },
++        picking: if running { picking(&status) } else { None },
+     }
+ }
+ 
+@@ -218,6 +296,115 @@ impl Console {
+     }
+ }
+ 
++impl Console {
++    /// The PadSwitch panel of the session menu got focus, or a command went through: its rows, fresh.
++    pub(crate) fn refresh_padswitch_guide(&mut self) {
++        self.ps_rows = guide_rows(&read());
++        if self.ps_picking.is_none() { self.guide_row = self.guide_row.min(self.ps_rows.len().saturating_sub(1)); }
++    }
++
++    /// Tells the open PadSwitch (or starts it in the tray); both PadSwitch views are read again a moment later.
++    fn padswitch_send(&mut self, args: &str, cx: &mut Context<Self>) -> bool {
++        let Some(exe) = read().exe else {
++            cm_platform::launch::open(RELEASES);
++            return false;
++        };
++        if cm_platform::launch::start_exe(&exe, args).is_none() {
++            self.show_toast(t("Não foi possível abrir o PadSwitch"), cx);
++            return false;
++        }
++        crate::startup_log(&format!("PadSwitch: {args}"));
++        cx.spawn(async move |this, cx| {
++            for wait in [500, 1200] {
++                cx.background_executor().timer(Duration::from_millis(wait)).await;
++                let _ = this.update(cx, |c, cx| { c.refresh_padswitch(); c.refresh_padswitch_guide(); cx.notify(); });
++            }
++        }).detach();
++        true
++    }
++
++    /// A button on the PadSwitch panel: ↑↓ pick a row, A changes it. While players pick their order
++    /// the pads belong to PadSwitch (A is theirs), and B ends it. False: not this panel's button.
++    pub(crate) fn padswitch_guide_press(&mut self, p: crate::input::Pad, cx: &mut Context<Self>) -> bool {
++        use crate::input::Pad;
++        if self.ps_picking.is_some() {
++            if p == Pad::B {
++                self.padswitch_send("--order-stop", cx);
++                self.ps_picking = None;
++                self.sounds.play(crate::sound::Sound::Back);
++            }
++            return true;
++        }
++        let n = self.ps_rows.len();
++        match p {
++            Pad::Up | Pad::Down if n > 0 => {
++                self.guide_row = if p == Pad::Up { (self.guide_row + n - 1) % n } else { (self.guide_row + 1) % n };
++                self.sounds.play(crate::sound::Sound::Move);
++                true
++            }
++            Pad::A => {
++                let Some(act) = self.ps_rows.get(self.guide_row).map(|r| r.act.clone()) else { return true };
++                match act {
++                    GuideAct::Nothing => return true,
++                    GuideAct::Send(args) if args.is_empty() => { cm_platform::launch::open(RELEASES); }
++                    GuideAct::Send(args) => { self.padswitch_send(&args, cx); }
++                    GuideAct::Order => {
++                        if self.padswitch_send("--order", cx) { self.watch_order(cx); }
++                    }
++                    GuideAct::Open => {
++                        // PadSwitch's window (calibration, buttons, new profiles) in front; the menu steps aside
++                        if self.padswitch_send("--show", cx) {
++                            cx.spawn(async move |this, cx| {
++                                let mut found = None;
++                                for _ in 0..10 {
++                                    cx.background_executor().timer(Duration::from_millis(200)).await;
++                                    found = cm_platform::session_menu_win::list_windows().into_iter()
++                                        .find(|w| w.exe.as_deref().is_some_and(|e| e.to_ascii_lowercase().ends_with("\\padswitch.exe")))
++                                        .map(|w| w.hwnd);
++                                    if found.is_some() { break; }
++                                }
++                                let _ = this.update(cx, |c, cx| if matches!(c.view, crate::home::View::Guide { .. }) { c.dismiss_overlay(false, found, cx) });
++                            }).detach();
++                        }
++                    }
++                }
++                self.sounds.play(crate::sound::Sound::Confirm);
++                true
++            }
++            _ => false,
++        }
++    }
++
++    /// Player order: the panel follows PadSwitch ("player N, press A") until every pad was picked.
++    fn watch_order(&mut self, cx: &mut Context<Self>) {
++        self.ps_picking = Some((0, read().pads.len()));
++        cx.spawn(async move |this, cx| {
++            let mut seen = false;
++            for step in 0..600u32 {
++                cx.background_executor().timer(Duration::from_millis(250)).await;
++                let now = read().picking;
++                seen |= now.is_some();
++                let go_on = this.update(cx, |c, cx| {
++                    if c.ps_picking.is_none() { return false; }
++                    match now {
++                        Some(p) => { c.ps_picking = Some(p); cx.notify(); true }
++                        // PadSwitch had not started yet: a moment more
++                        None if !seen && step < 12 => true,
++                        None => {
++                            c.ps_picking = None;
++                            if seen { c.show_toast(t(PICK_DONE), cx); c.sounds.play(crate::sound::Sound::Confirm); }
++                            c.refresh_padswitch_guide();
++                            cx.notify();
++                            false
++                        }
++                    }
++                }).unwrap_or(false);
++                if !go_on { break; }
++            }
++        }).detach();
++    }
++}
++
+ fn r(title: &'static str, desc: &'static str, value: Value) -> Row { Row { title, desc, value } }
+ 
+ #[cfg(test)]
+@@ -238,5 +425,6 @@ mod tests {
+         assert_eq!((pads[0].key.as_str(), pads[0].mode, pads[0].rumble, pads[0].light, pads[0].has_light), ("HID#054C", 2, 50, -1, true));
+         assert_eq!((pads[1].mode, pads[1].can_convert, pads[1].name.as_str()), (1, false, "Xbox 360"));
+         assert_eq!((nearest(&RUMBLE, 60), nearest(&LIGHT, -1), nearest(&LIGHT, 30)), (2, 0, 2));
++        assert_eq!((picking("picking=2/4\n"), picking("hide=1\n"), picking("picking=x/4")), (Some((2, 4)), None, None));
+     }
+ }
+diff --git a/crates/cm-platform/src/lib.rs b/crates/cm-platform/src/lib.rs
+index 7024556..d496772 100644
+--- a/crates/cm-platform/src/lib.rs
++++ b/crates/cm-platform/src/lib.rs
+@@ -43,6 +43,8 @@ pub mod fse_win;
+ #[cfg(windows)]
+ pub mod pad_win;
+ #[cfg(windows)]
++pub mod window_tools;
++#[cfg(windows)]
+ pub mod hid_win;
+ #[cfg(windows)]
+ pub mod helper_apps;
+diff --git a/crates/cm-platform/src/window_tools.rs b/crates/cm-platform/src/window_tools.rs
+new file mode 100644
+index 0000000..f42087c
+--- /dev/null
++++ b/crates/cm-platform/src/window_tools.rs
+@@ -0,0 +1,105 @@
++//! Two things the controller does to another program's window: make it full screen (no border,
++//! the whole screen it is on) and back, and end a program that ignores "close" (a game that hangs).
++
++use std::{collections::HashMap, sync::Mutex};
++
++use windows::{
++    Win32::{
++        Foundation::{CloseHandle, HWND, RECT},
++        Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
++        System::Threading::{GetCurrentProcessId, OpenProcess, PROCESS_TERMINATE, TerminateProcess},
++        UI::{
++            Shell::ShellExecuteW,
++            WindowsAndMessaging::{
++                GWL_EXSTYLE, GWL_STYLE, GetClassNameW, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, HWND_TOP, IsIconic, IsWindow, IsZoomed,
++                SW_HIDE, SW_RESTORE, SWP_FRAMECHANGED, SWP_NOOWNERZORDER, SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_CAPTION, WS_EX_CLIENTEDGE,
++                WS_EX_DLGMODALFRAME, WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME,
++            },
++        },
++    },
++    core::{PCWSTR, w},
++};
++
++/// Windows made full screen here: their style, extended style and rectangle before, to put back.
++static SAVED: Mutex<Option<HashMap<isize, (isize, isize, RECT, bool)>>> = Mutex::new(None);
++
++fn class_of(h: HWND) -> String {
++    let mut buf = [0u16; 128];
++    let n = unsafe { GetClassNameW(h, &mut buf) };
++    String::from_utf16_lossy(&buf[..n.max(0) as usize])
++}
++
++fn pid_of(h: HWND) -> u32 {
++    let mut pid = 0u32;
++    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
++    pid
++}
++
++/// The desktop, the taskbar and this app's own windows are left alone.
++fn is_shell(h: HWND) -> bool {
++    matches!(class_of(h).as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "XamlExplorerHostIslandWindow")
++        || pid_of(h) == unsafe { GetCurrentProcessId() }
++}
++
++/// What `toggle_fullscreen` did.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Fullscreen { Entered, Left, Skipped }
++
++/// The window goes full screen without a border on the screen it is on, or back to how it was
++/// when it was made full screen here.
++pub fn toggle_fullscreen(hwnd: isize) -> Fullscreen {
++    let h = HWND(hwnd as *mut _);
++    if hwnd == 0 || !unsafe { IsWindow(Some(h)) }.as_bool() || is_shell(h) { return Fullscreen::Skipped; }
++    let mut saved = SAVED.lock().unwrap_or_else(|e| e.into_inner());
++    let map = saved.get_or_insert_with(HashMap::new);
++    map.retain(|k, _| unsafe { IsWindow(Some(HWND(*k as *mut _))) }.as_bool());
++    unsafe {
++        if let Some((style, ex, rc, zoomed)) = map.remove(&hwnd) {
++            SetWindowLongPtrW(h, GWL_STYLE, style);
++            SetWindowLongPtrW(h, GWL_EXSTYLE, ex);
++            let _ = SetWindowPos(h, Some(HWND_TOP), rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
++            if zoomed { let _ = ShowWindow(h, windows::Win32::UI::WindowsAndMessaging::SW_MAXIMIZE); }
++            return Fullscreen::Left;
++        }
++        if IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_RESTORE); }
++        let zoomed = IsZoomed(h).as_bool();
++        if zoomed { let _ = ShowWindow(h, SW_RESTORE); }
++        let style = GetWindowLongPtrW(h, GWL_STYLE);
++        let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
++        let mut rc = RECT::default();
++        let _ = GetWindowRect(h, &mut rc);
++        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
++        if !GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut mi).as_bool() { return Fullscreen::Skipped; }
++        let m = mi.rcMonitor;
++        map.insert(hwnd, (style, ex, rc, zoomed));
++        let frame = (WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MAXIMIZEBOX | WS_MINIMIZEBOX | WS_MAXIMIZE).0 as isize;
++        let ex_frame = (WS_EX_DLGMODALFRAME | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE).0 as isize;
++        SetWindowLongPtrW(h, GWL_STYLE, style & !frame);
++        SetWindowLongPtrW(h, GWL_EXSTYLE, ex & !ex_frame);
++        let _ = SetWindowPos(h, Some(HWND_TOP), m.left, m.top, m.right - m.left, m.bottom - m.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
++        Fullscreen::Entered
++    }
++}
++
++/// How a program was ended.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Ended { Now, AskedAdmin, Refused }
++
++/// Ends the program that owns the window at once, like "End task" in Task Manager. A program running
++/// as administrator can't be ended from here: Windows is asked (its UAC prompt) to end it and its child processes.
++pub fn force_close(hwnd: isize) -> Ended {
++    let h = HWND(hwnd as *mut _);
++    if hwnd == 0 || !unsafe { IsWindow(Some(h)) }.as_bool() || is_shell(h) { return Ended::Refused; }
++    let pid = pid_of(h);
++    if pid == 0 || pid == 4 { return Ended::Refused; }
++    unsafe {
++        if let Ok(p) = OpenProcess(PROCESS_TERMINATE, false, pid) {
++            let ok = TerminateProcess(p, 1).is_ok();
++            let _ = CloseHandle(p);
++            if ok { return Ended::Now; }
++        }
++        let args: Vec<u16> = format!("/F /T /PID {pid}").encode_utf16().chain([0]).collect();
++        let r = ShellExecuteW(None, w!("runas"), w!("taskkill.exe"), PCWSTR(args.as_ptr()), PCWSTR::null(), SW_HIDE);
++        if r.0 as isize > 32 { Ended::AskedAdmin } else { Ended::Refused }
++    }
++}
+-- 
+2.56.0.windows.4
+

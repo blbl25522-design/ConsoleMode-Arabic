@@ -1,7 +1,7 @@
 From f6d2727e3b968e2ca674834d272d558f1cddce38 Mon Sep 17 00:00:00 2001
 From: local <local@localhost>
 Date: Wed, 30 Dec 2026 07:08:16 +0300
-Subject: [PATCH 2/5] Open JoyChromium in the app's language (--lang)
+Subject: [PATCH 2/7] Open JoyChromium in the app's language (--lang)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
